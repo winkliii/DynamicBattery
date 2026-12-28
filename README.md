@@ -170,8 +170,9 @@ Then turn on **switch "Battery optimisation"** (it starts off).
 
 > [!WARNING]
 > Do not run it together with another automation that changes the same
-> charge limit. When the switch is turned off, at sunset, at night and when
-> the integration is unloaded, the limit is put back to the maximum.
+> charge limit. When the switch is turned off, and at sunset, at night and when
+> the integration is unloaded while it is on, the limit is put back to the
+> maximum. While it is off, the integration does not touch the inverter.
 
 ### Should I turn it on? — the recommendation
 

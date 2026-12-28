@@ -93,7 +93,12 @@ def decide(inp: BatteryInputs, par: BatteryParams) -> BatteryDecision:
             state=STATE_OFF if not inp.enabled else STATE_NIGHT,
             reason=REASON_SWITCHED_OFF if not inp.enabled else REASON_NIGHT,
             target_w=limit_max,
-            apply=current is None or current != limit_max,
+            # While switched off the inverter is left alone (another automation
+            # or the user may control it); the limit is restored only once, when
+            # the switch is turned off, and at night / sunset while it is on.
+            apply=(inp.restore_event or inp.enabled)
+            and current is not None
+            and current != limit_max,
         )
 
     soc = inp.soc if inp.soc is not None else -1.0

@@ -116,12 +116,13 @@ def test_minimum_step() -> None:
 
 def test_restore_off_night_and_sunset() -> None:
     off = decide(replace(SUNNY, enabled=False, current_limit_w=2000), P)
-    assert (off.state, off.reason, off.target_w, off.apply) == (
-        STATE_OFF,
-        REASON_SWITCHED_OFF,
-        7500,
-        True,
+    assert (off.state, off.reason, off.target_w) == (STATE_OFF, REASON_SWITCHED_OFF, 7500)
+    assert off.apply is False  # while off the inverter is left alone
+    switched_off = decide(
+        replace(SUNNY, enabled=False, restore_event=True, current_limit_w=2000), P
     )
+    assert switched_off.apply is True
+    assert decide(replace(SUNNY, restore_event=True, current_limit_w=None), P).apply is False
     night = decide(replace(SUNNY, sun_up=False, current_limit_w=7500), P)
     assert (night.state, night.reason, night.apply) == (STATE_NIGHT, REASON_NIGHT, False)
     sunset = decide(replace(SUNNY, restore_event=True, current_limit_w=3000), P)

@@ -174,8 +174,9 @@ Apoi pornești **comutatorul „Optimizare baterie”** (după instalare e oprit
 
 > [!WARNING]
 > Nu o rula împreună cu altă automatizare care schimbă aceeași limită. La
-> oprirea comutatorului, la apus, noaptea și la oprirea integrării, limita
-> revine la maxim.
+> oprirea comutatorului, iar cât e pornit și la apus, noaptea și la oprirea
+> integrării, limita revine la maxim. Cât e oprit, integrarea nu atinge
+> invertorul.
 
 ### O pornesc? — recomandarea
 
