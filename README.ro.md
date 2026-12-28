@@ -213,6 +213,18 @@ descărcare și limita de producție (Huawei: *Maximum discharging power*,
 bateria care nu se descarcă, injecția e imposibilă — dacă senzorul de rețea
 arată injecție 3 minute, semnul lui se întoarce și primești o notificare.
 
+### Bateria acoperă doar consumul casei (opțional)
+
+Bifa **Bateria acoperă doar consumul casei** (pe pagină sau
+`switch.…_bateria_acopera_doar_consumul_casei`): cât se încarcă mașina (contorul
+mașinii peste pragul mașinii), limita de descărcare a bateriei urmărește
+consumul casei (+150 W, în pași de 100 W, la 30 s), deci bateria dă casei, iar
+mașina se încarcă din rețea — de ex. noaptea, pe tarif ieftin. Când mașina se
+oprește, limita de descărcare revine la cea dinainte (și la oprire, repornire
+sau dezinstalare). Are nevoie de `number`-ul cu limita de descărcare și de
+contorul mașinii; contorul casei e opțional (⚙ Setări → *Contor consum casă*),
+altfel casa = consum total − mașina.
+
 ### O pornesc? — recomandarea
 
 Integrarea simulează ziua de azi (de acum încolo) și zilele următoare, cu

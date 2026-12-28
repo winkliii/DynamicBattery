@@ -474,3 +474,44 @@ async def test_sign_check_needs_the_limits(hass: HomeAssistant, mock_api, calls)
     entry = await _setup(hass)
     with pytest.raises(calibrate.CheckError):
         await calibrate.async_check_signs(hass, entry.runtime_data.optimizer)
+
+
+async def test_battery_house_only(
+    hass: HomeAssistant, mock_api, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    """While the car charges, the discharge limit follows the house; after, it goes back."""
+    hass.states.async_set(
+        "number.discharge", "5000", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+    )
+    entry = await _setup(
+        hass, discharge_limit_entity="number.discharge", house_load_entity="sensor.house"
+    )
+    opt = entry.runtime_data.optimizer
+    real = hass.data["test_set_value"]
+
+    async def route(call: ServiceCall) -> None:
+        if call.data["entity_id"] == LIMIT:
+            await real(call)
+            return
+        eid = call.data["entity_id"]
+        hass.states.async_set(eid, str(call.data["value"]), dict(hass.states.get(eid).attributes))
+
+    hass.services.async_register("number", "set_value", route)
+    hass.states.async_set("sensor.house", "640", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.car", "7200", {"unit_of_measurement": "W"})
+    await opt.async_set_house_only(True)
+    assert hass.states.get("number.discharge").state == "800"
+    assert opt.house_only_active and opt.discharge_normal_w == 5000
+    hass.states.async_set("sensor.house", "1900", {"unit_of_measurement": "W"})
+    await opt.async_house_tick()
+    assert hass.states.get("number.discharge").state == "2100"
+    hass.states.async_set("sensor.car", "0", {"unit_of_measurement": "W"})
+    await opt.async_house_tick()
+    assert hass.states.get("number.discharge").state == "5000"
+    assert not opt.house_only_active and opt.discharge_normal_w is None
+    # switched off while the car charges: back to normal
+    hass.states.async_set("sensor.car", "7200", {"unit_of_measurement": "W"})
+    await opt.async_house_tick()
+    assert hass.states.get("number.discharge").state == "2100"
+    await opt.async_set_house_only(False)
+    assert hass.states.get("number.discharge").state == "5000"

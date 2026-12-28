@@ -107,6 +107,12 @@
       },
       "auto_forecast_threshold": {
         "default": "mdi:auto-fix"
+      },
+      "battery_house_only": {
+        "default": "mdi:home-battery",
+        "state": {
+          "off": "mdi:home-battery-outline"
+        }
       }
     },
     "number": {

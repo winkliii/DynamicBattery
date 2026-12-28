@@ -24,7 +24,11 @@ async def async_setup_entry(
     optimizer = entry.runtime_data.optimizer
     if optimizer is not None:
         async_add_entities(
-            [OptimizationSwitch(entry, optimizer), AutoThresholdSwitch(entry, optimizer)]
+            [
+                OptimizationSwitch(entry, optimizer),
+                AutoThresholdSwitch(entry, optimizer),
+                HouseOnlySwitch(entry, optimizer),
+            ]
         )
 
 
@@ -78,3 +82,34 @@ class AutoThresholdSwitch(SolarForecastEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Use the manual threshold."""
         await self._opt.async_set_auto_threshold(False)
+
+
+class HouseOnlySwitch(SolarForecastEntity, SwitchEntity):
+    """While the car charges, the battery covers only the house."""
+
+    def __init__(self, entry, optimizer: BatteryOptimizer) -> None:
+        """Initialize."""
+        super().__init__(entry, "battery_house_only")
+        self._opt = optimizer
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the optimizer."""
+        self.async_on_remove(self._opt.add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        """Return True when the battery covers only the house."""
+        return self._opt.house_only
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Is it lowering the discharge now."""
+        return {"active": self._opt.house_only_active, "house_w": self._opt.house_w()}
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Cover only the house."""
+        await self._opt.async_set_house_only(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Discharge normally."""
+        await self._opt.async_set_house_only(False)

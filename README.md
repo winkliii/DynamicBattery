@@ -208,6 +208,18 @@ sun down) and the battery not discharging, export is impossible — if the grid
 sensor shows export for 3 minutes, its sign is flipped and you get a
 notification.
 
+### Battery covers only the house (optional)
+
+Switch **Battery covers only the house** (on the page or as
+`switch.…_battery_covers_only_the_house`): while the car charges (car meter
+above the car threshold), the battery's discharge limit follows the house
+consumption (+150 W, in 100 W steps, every 30 s), so the battery feeds the
+house and the car charges from the grid — e.g. night charging on a cheap
+tariff. When the car stops, the original discharge limit is put back (also on
+switch-off, restart or removal). Needs the discharge limit `number` and the
+car meter; the house meter is optional (⚙ Settings → *House consumption
+meter*), otherwise house = load − car.
+
 ### Should I turn it on? — the recommendation
 
 The integration simulates today (from now) and the next days, with the

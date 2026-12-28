@@ -61,7 +61,7 @@
           "battery_interval_s": "Interval de verificare",
           "show_panel": "Arată pagina în bara laterală",
           "pv_power_entity": "Puterea PV (pentru câștig)",
-          "house_load_entity": "Consumul casei (pentru câștig)",
+          "house_load_entity": "Contor consum casă (opțional)",
           "export_limit_kw": "Limita de injecție în rețea (pentru câștig)",
           "price_entity": "Entitatea cu prețul energiei injectate (pentru câștig)",
           "price": "Prețul energiei injectate pe kWh (pentru câștig)",
@@ -90,7 +90,8 @@
           "min_soc_entity": "Setarea invertorului, în %, ex. Huawei End-of-discharge SOC.",
           "max_soc_entity": "Setarea invertorului, în %, ex. Huawei End-of-charge SOC. Bateria se socotește plină aici.",
           "discharge_limit_entity": "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power.",
-          "pv_limit_entity": "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating."
+          "pv_limit_entity": "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating.",
+          "house_load_entity": "Puterea consumată doar de casă, fără stația mașinii. Lipsă: consumul total minus mașina."
         }
       },
       "forecast": {
@@ -306,6 +307,9 @@
       },
       "auto_forecast_threshold": {
         "name": "Prag zilnic calculat automat"
+      },
+      "battery_house_only": {
+        "name": "Bateria acoperă doar consumul casei"
       }
     },
     "number": {

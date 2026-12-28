@@ -47,6 +47,7 @@ from .const import (
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
     CONF_EXTRA_LOADS,
+    CONF_HOUSE_ENTITY,
     CONF_HOUSE_KW,
     CONF_INVERTER_KW,
     CONF_LOAD_ENTITY,
@@ -78,6 +79,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 GAIN_TICK = timedelta(seconds=30)
+HOUSE_MARGIN_W = 150.0  # discharge a bit more than the house uses, so it never imports for it
+HOUSE_STEP_W = 100.0  # discharge limit written in steps, only when it changes this much
 SIGN_PV_W = 50.0  # below this there is no production
 SIGN_BAT_W = 50.0  # discharging more than this could feed the grid
 SIGN_EXPORT_W = 150.0  # export reading that cannot be noise
@@ -123,6 +126,9 @@ class BatteryOptimizer:
         self.export_threshold_w = float(DEFAULT_EXPORT_THRESHOLD_W)
         self.forecast_threshold_kwh = float(DEFAULT_FORECAST_THRESHOLD_KWH)  # manual value
         self.auto_threshold = True
+        self.house_only = False  # the battery covers only the house, not the car
+        self.discharge_normal_w: float | None = None  # discharge limit before we lowered it
+        self.house_only_active = False
         self.calc_threshold_kwh: float | None = None  # recommended for today
         self.decision: BatteryDecision | None = None
         self.last_set: tuple[datetime, float] | None = None
@@ -221,6 +227,8 @@ class BatteryOptimizer:
         self._month = saved.get("month", "")
         self._notified_day = saved.get("notified_day", "")
         self.auto_threshold = bool(saved.get("auto_threshold", True))
+        self.house_only = bool(saved.get("house_only", False))
+        self.discharge_normal_w = saved.get("discharge_normal_w")
         interval = timedelta(seconds=int(self.cfg.get(CONF_BAT_INTERVAL, DEFAULT_BAT_INTERVAL)))
         self._unsub.append(async_track_time_interval(self.hass, self._tick_timer, interval))
         self._unsub.append(async_track_time_interval(self.hass, self._gain_timer, GAIN_TICK))
@@ -235,6 +243,7 @@ class BatteryOptimizer:
         self._unsub.clear()
         if self.enabled:
             await self._set_limit(self.max_charge_w)
+        await self._house_restore()
         await self._save()
 
     def add_listener(self, cb: Callable[[], None]) -> Callable[[], None]:
@@ -259,6 +268,8 @@ class BatteryOptimizer:
                 "month": self._month,
                 "notified_day": self._notified_day,
                 "auto_threshold": self.auto_threshold,
+                "house_only": self.house_only,
+                "discharge_normal_w": self.discharge_normal_w,
             }
         )
 
@@ -279,6 +290,94 @@ class BatteryOptimizer:
             self.auto_threshold = False
         await self._save()
         await self.async_tick()
+
+    async def async_set_house_only(self, on: bool) -> None:
+        """The battery covers only the house consumption (not the car)."""
+        self.house_only = on
+        await self._save()
+        await self.async_house_tick()
+
+    def house_w(self) -> float | None:
+        """House consumption without the car: the house meter, else load minus car."""
+        st = self.hass.states.get
+        c = self.cfg
+        if c.get(CONF_HOUSE_ENTITY):
+            return power_w(st(c[CONF_HOUSE_ENTITY]))
+        load = power_w(st(c.get(CONF_LOAD_ENTITY) or ""))
+        if load is None:
+            return None
+        car = power_w(st(c.get(CONF_CAR_ENTITY) or "")) or 0.0
+        return max(load - max(car, 0.0), 0.0)
+
+    def car_w(self) -> float:
+        car = power_w(self.hass.states.get(self.cfg.get(CONF_CAR_ENTITY) or ""))
+        return max(car or 0.0, 0.0)
+
+    async def _write_w(self, entity_id: str, watts: float) -> bool:
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
+            return False
+        value = watts / self._limit_factor(state)
+        lo, hi = state.attributes.get("min"), state.attributes.get("max")
+        if lo is not None:
+            value = max(value, float(lo))
+        if hi is not None:
+            value = min(value, float(hi))
+        step = float(state.attributes.get("step") or 0)
+        if step > 0:
+            value = round(round(value / step) * step, 6)
+        if float(value).is_integer():
+            value = int(value)
+        await self.hass.services.async_call(
+            "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
+        )
+        return True
+
+    def _discharge_now_w(self) -> float | None:
+        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
+        state = self.hass.states.get(entity_id) if entity_id else None
+        if state is None:
+            return None
+        try:
+            return float(state.state) * self._limit_factor(state)
+        except ValueError:
+            return None
+
+    async def _house_restore(self) -> None:
+        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
+        if self.discharge_normal_w is None or not entity_id:
+            self.house_only_active = False
+            return
+        if await self._write_w(entity_id, self.discharge_normal_w):
+            self.discharge_normal_w = None
+            self.house_only_active = False
+            await self._save()
+
+    async def async_house_tick(self) -> None:
+        """While the car charges, let the battery discharge only what the house uses."""
+        if self.checking:
+            return
+        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
+        threshold = float(self.cfg.get(CONF_CAR_THRESHOLD_W, DEFAULT_CAR_THRESHOLD_W))
+        house = self.house_w()
+        if not self.house_only or not entity_id or self.car_w() <= threshold or house is None:
+            await self._house_restore()
+            self._notify()
+            return
+        current = self._discharge_now_w()
+        if current is None:
+            return
+        if self.discharge_normal_w is None:
+            self.discharge_normal_w = current
+            await self._save()
+        target = min(
+            self.discharge_normal_w,
+            -(-(house + HOUSE_MARGIN_W) // HOUSE_STEP_W) * HOUSE_STEP_W,
+        )
+        if abs(target - current) >= HOUSE_STEP_W or (target == 0) != (current == 0):
+            await self._write_w(entity_id, target)
+        self.house_only_active = True
+        self._notify()
 
     async def async_set_auto_threshold(self, auto: bool) -> None:
         """Calculate the daily threshold automatically, or use the manual value."""
@@ -625,6 +724,10 @@ class BatteryOptimizer:
     async def _gain_timer(self, now: datetime) -> None:
         self.update_gain(now)
         await self._check_export_sign()
+        try:
+            await self.async_house_tick()
+        except Exception:  # noqa: BLE001 - never stop the timer
+            _LOGGER.exception("Battery for the house only")
 
     def export_impossible(self) -> bool | None:
         """True when the export sensor shows export that cannot exist.
@@ -726,6 +829,8 @@ class BatteryOptimizer:
                 "month": self._month,
                 "notified_day": self._notified_day,
                 "auto_threshold": self.auto_threshold,
+                "house_only": self.house_only,
+                "discharge_normal_w": self.discharge_normal_w,
             },
             60,
         )
@@ -770,6 +875,11 @@ class BatteryOptimizer:
             "threshold": self.threshold_info(),
             "live": self.live_charge(),
             "checking": self.checking,
+            "house_only": self.house_only,
+            "house_only_active": self.house_only_active,
+            "house_w": self.house_w(),
+            "discharge_limit_w": self._discharge_now_w(),
+            "can_house_only": bool(c.get(CONF_DISCHARGE_LIMIT_ENTITY) and c.get(CONF_CAR_ENTITY)),
             "can_check": bool(
                 c.get(CONF_DISCHARGE_LIMIT_ENTITY)
                 and c.get(CONF_PV_LIMIT_ENTITY)

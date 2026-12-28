@@ -61,7 +61,7 @@
           "battery_interval_s": "Check interval",
           "show_panel": "Show the page in the sidebar",
           "pv_power_entity": "PV power (for the gain)",
-          "house_load_entity": "House load power (for the gain)",
+          "house_load_entity": "House consumption meter (optional)",
           "export_limit_kw": "Grid export limit (for the gain)",
           "price_entity": "Export price entity (for the gain)",
           "price": "Export price per kWh (for the gain)",
@@ -90,7 +90,8 @@
           "min_soc_entity": "Inverter setting in %, e.g. Huawei End-of-discharge SOC.",
           "max_soc_entity": "Inverter setting in %, e.g. Huawei End-of-charge SOC. The battery counts as full here.",
           "discharge_limit_entity": "The number with the maximum discharging power, e.g. Huawei Maximum discharging power.",
-          "pv_limit_entity": "The number with the inverter output power limit, e.g. Huawei Power derating."
+          "pv_limit_entity": "The number with the inverter output power limit, e.g. Huawei Power derating.",
+          "house_load_entity": "Power of the house alone, without the car charger. When missing: house load minus the car."
         }
       },
       "forecast": {
@@ -306,6 +307,9 @@
       },
       "auto_forecast_threshold": {
         "name": "Calculate daily threshold automatically"
+      },
+      "battery_house_only": {
+        "name": "Battery covers only the house"
       }
     },
     "number": {
