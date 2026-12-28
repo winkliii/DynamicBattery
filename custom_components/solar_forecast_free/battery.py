@@ -48,6 +48,8 @@ class BatteryParams:
     car_threshold_w: float = 300
     export_threshold_w: float = 5000
     forecast_threshold_kwh: float = 40
+    max_soc: float = 100  # end-of-charge SOC of the inverter
+    min_soc: float = 10  # the battery is not used below this (backup / end of discharge)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,7 +113,7 @@ def decide(inp: BatteryInputs, par: BatteryParams) -> BatteryDecision:
     car_kw = round(car_w / 1000, 2) if car_w > par.car_threshold_w else 0.0
     consumption_kw = par.house_kw + car_kw
     hours = round(inp.hours_to_sunset, 2)
-    needed = round((100 - soc) / 100 * par.capacity_kwh, 2)
+    needed = round(max(par.max_soc - soc, 0) / 100 * par.capacity_kwh, 2)
     available = round(fc_rest - consumption_kw * hours, 2)
 
     valid = (
@@ -247,6 +249,7 @@ def simulate_day(
     exported); otherwise it charges like normal.
     """
     cap = max(par.capacity_kwh, 0.1)
+    full = cap * min(max(par.max_soc, 1.0), 100.0) / 100
     max_kw = par.max_charge_w / 1000
     house = par.house_kw
     out_caps = [v for v in (inverter_kw,) if v]
@@ -260,15 +263,15 @@ def simulate_day(
         stored = cap * min(max(start_soc, 0.0), 100.0) / 100
         lost = 0.0
         delayed = 0.0
-        full_h: float | None = 0.0 if stored >= cap - 1e-6 else None
+        full_h: float | None = 0.0 if stored >= full - 1e-6 else None
         for i, per in enumerate(periods):
-            room = max(cap - stored, 0.0) / per.hours
+            room = max(full - stored, 0.0) / per.hours
             surplus = max(per.pv_kw - house, 0.0)
             charge = min(max_kw, surplus, room)
             if optimised and good_day:
                 left = sunset_h - per.start_h
                 p10_left = sum(q.p10_kw * q.hours for q in periods[i:] if q.start_h < sunset_h)
-                needed = cap - stored
+                needed = max(full - stored, 0.0)
                 if (
                     left > par.reserve_hours
                     and p10_left - house * max(left, 0.0) >= needed * par.safety_factor
@@ -278,8 +281,8 @@ def simulate_day(
                     delayed += per.hours
             before = stored
             stored += charge * per.hours
-            if full_h is None and stored >= cap - 1e-6 and charge > 0:
-                full_h = per.start_h + (cap - before) / charge
+            if full_h is None and stored >= full - 1e-6 and charge > 0:
+                full_h = per.start_h + (full - before) / charge
             lost += max(per.pv_kw - charge - out_cap, 0.0) * per.hours
         return lost, stored / cap * 100, delayed, full_h
 
@@ -310,17 +313,19 @@ def recommend(days: list[SimResult | None]) -> str:
     return REC_NOT_FULL
 
 
-def time_to_full_h(soc: float | None, charge_w: float | None, capacity_kwh: float) -> float | None:
-    """Hours until 100 % at the current charging power (None = not charging)."""
+def time_to_full_h(
+    soc: float | None, charge_w: float | None, capacity_kwh: float, max_soc: float = 100
+) -> float | None:
+    """Hours until full (end-of-charge SOC) at the current charging power (None = not charging)."""
     if soc is None or charge_w is None or charge_w < 50:
         return None
-    return max(100 - soc, 0) / 100 * capacity_kwh / (charge_w / 1000)
+    return max(max_soc - soc, 0) / 100 * capacity_kwh / (charge_w / 1000)
 
 
 def next_morning_soc(soc_end: float, par: BatteryParams, night_hours: float) -> float:
     """State of charge in the morning after the night's consumption."""
     used = par.house_kw * max(night_hours, 0.0) / max(par.capacity_kwh, 0.1) * 100
-    return max(soc_end - used, 10.0)
+    return max(soc_end - used, par.min_soc)
 
 
 # ------------------------------------------------------------ automatic threshold
@@ -331,12 +336,13 @@ def _lost_normal(
     periods: list[SimPeriod], par: BatteryParams, out_cap: float, scale: float, start_soc: float
 ) -> float:
     cap = max(par.capacity_kwh, 0.1)
+    full = cap * min(max(par.max_soc, 1.0), 100.0) / 100
     max_kw = par.max_charge_w / 1000
     stored = cap * start_soc / 100
     lost = 0.0
     for per in periods:
         pv = per.pv_kw * scale
-        room = max(cap - stored, 0.0) / per.hours
+        room = max(full - stored, 0.0) / per.hours
         charge = min(max_kw, max(pv - par.house_kw, 0.0), room)
         stored += charge * per.hours
         lost += max(pv - charge - out_cap, 0.0) * per.hours
@@ -348,7 +354,7 @@ def auto_threshold_kwh(
     par: BatteryParams,
     inverter_kw: float | None,
     export_limit_kw: float | None,
-    start_soc: float = AUTO_START_SOC,
+    start_soc: float | None = None,
 ) -> float | None:
     """Daily production from which normal charging starts to lose energy.
 
@@ -366,6 +372,8 @@ def auto_threshold_kwh(
     if not caps:
         return None
     out_cap = min(caps)
+    if start_soc is None:
+        start_soc = max(AUTO_START_SOC, par.min_soc)
     hi = 1.0
     while _lost_normal(periods, par, out_cap, hi, start_soc) < MIN_GAIN_KWH:
         hi *= 2

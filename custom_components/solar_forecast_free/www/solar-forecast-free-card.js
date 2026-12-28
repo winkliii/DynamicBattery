@@ -24,6 +24,9 @@ const TXT = {
     setTitle: "Setări optimizare", expThr: "Prag injecție", expThrD: "de la ce putere trimisă în rețea intervine",
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
+    socBackup: "Rezervă pentru backup", socBackupD: "nu se descarcă sub ea cât e rețea (invertor)",
+    socMin: "Descărcare minimă", socMinD: "pragul de jos al bateriei (invertor)",
+    socMax: "Încărcare maximă", socMaxD: "până unde se încarcă (invertor)",
     thrMode: "Pragul zilnic", thrAuto: "Automat", thrManual: "Manual",
     thrRec: (v) => `recomandat azi: <b>${v} kWh</b> (de aici încărcarea normală ar începe să piardă producție)`,
     thrRecNone: "recomandarea apare când e prognoza pe toată ziua",
@@ -56,6 +59,9 @@ const TXT = {
       grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
       grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
       car_charger_entity: ["Stația de încărcare auto (opțional)", "Puterea stației / contorul ei."],
+      backup_soc_entity: ["Rezervă pentru backup (opțional)", "Setarea invertorului, în %: ex. Huawei Backup power SOC."],
+      min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
+      max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
       extra_load_entities: ["Alți consumatori mari (opțional)", "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."],
       pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
       house_load_entity: ["Consumul casei (pentru câștig)", "Puterea consumată de casă."],
@@ -88,6 +94,9 @@ const TXT = {
     setTitle: "Optimisation settings", expThr: "Export threshold", expThrD: "grid export at which it acts",
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
+    socBackup: "Backup reserve", socBackupD: "not discharged below this while the grid is up (inverter)",
+    socMin: "Minimum discharge", socMinD: "lowest battery level (inverter)",
+    socMax: "Maximum charge", socMaxD: "charged up to this (inverter)",
     thrMode: "Daily threshold", thrAuto: "Automatic", thrManual: "Manual",
     thrRec: (v) => `recommended today: <b>${v} kWh</b> (from here normal charging would start to lose production)`,
     thrRecNone: "the recommendation shows when the whole day is forecast",
@@ -120,6 +129,9 @@ const TXT = {
       grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
       grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
       car_charger_entity: ["EV charger (optional)", "Charger power / its meter."],
+      backup_soc_entity: ["Backup reserve (optional)", "Inverter setting in %: e.g. Huawei Backup power SOC."],
+      min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
+      max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
       extra_load_entities: ["Other big loads (optional)", "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."],
       pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
       house_load_entity: ["House consumption (for the gain)", "Power used by the house."],
@@ -143,6 +155,9 @@ const FIELDS = [
   ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "grid_export_invert", { boolean: {} }],
   ["ent", "car_charger_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["ent", "backup_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
+  ["ent", "min_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
+  ["ent", "max_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
   ["ent", "extra_load_entities", { entity: { domain: "sensor", device_class: "power", multiple: true } }],
   ["par", "max_charge_w", { number: { min: 0, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }, ""],
   ["par", "capacity_kwh", { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } }, 20],
@@ -268,6 +283,8 @@ class SolarForecastFreeCard extends HTMLElement {
     this._max = b.max_charge_w || 7500;
     this._cap = +(e.settings?.capacity_kwh) || 20;
     this._E.full = ent.battery_full_at;
+    const ss = b.soc_settings || {};
+    this._E.sbk = ss.backup?.entity_id; this._E.smn = ss.min?.entity_id; this._E.smx = ss.max?.entity_id;
   }
 
   _build() {
@@ -302,9 +319,14 @@ class SolarForecastFreeCard extends HTMLElement {
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
 <ha-card><div class="hd" style="margin-bottom:4px"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span></div><div>
-${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
+${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
 <div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
     this._wireDialog();
+  }
+
+  _socRow(id, name, desc) {
+    const editable = String(this._E[id] || "").split(".")[0] !== "sensor";
+    return `<div class="sr"><div class="l" data-k="${id}"><div>${name}</div><div class="m">${desc}</div></div><div class="stp">${editable ? `<button class="rb" data-step="${id}" data-d="-1">−</button>` : ""}<b id="${id}"></b>${editable ? `<button class="rb" data-step="${id}" data-d="1">+</button>` : ""}</div></div>`;
   }
 
   _dlgHtml() { return `<div class="dlg" id="dlg" style="display:none"><div class="in" id="dlgin"></div></div>`; }
@@ -351,7 +373,7 @@ ${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><
 
   _step(k, d) {
     const s = this._s(k); if (!s) return;
-    const a = s.attributes, st = a.step || 1, cur = this._pend[k] ?? parseFloat(s.state);
+    const a = s.attributes, st = ["sbk", "smn", "smx"].includes(k) ? 1 : a.step || 1, cur = this._pend[k] ?? parseFloat(s.state);
     const nv = Math.round(Math.min(a.max ?? 1e9, Math.max(a.min ?? -1e9, cur + d * st)) / st) * st;
     this._pend[k] = +nv.toFixed(4); this._update(); clearTimeout(this["_t" + k]);
     this["_t" + k] = setTimeout(() => {
@@ -405,9 +427,11 @@ ${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><
     const bp = this._pw("bp", this._binv);
     const hm = (d) => d.toLocaleTimeString(this._hass.locale?.language || "ro", { hour: "2-digit", minute: "2-digit" });
     let socTxt = "";
-    if (!isNaN(soc) && soc >= 99.5) socTxt = t.full;
+    const top = this._E.smx ? this._v("smx") : 100;
+    const topSoc = isNaN(top) ? 100 : top;
+    if (!isNaN(soc) && soc >= topSoc - 0.5) socTxt = t.full;
     else if (!isNaN(soc) && bp > 50) {
-      const min = Math.round(((100 - soc) / 100) * this._cap / (bp / 1000) * 60);
+      const min = Math.round(((topSoc - soc) / 100) * this._cap / (bp / 1000) * 60);
       socTxt = t.fullIn(min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`, hm(new Date(Date.now() + min * 60000)));
     } else {
       const fa = this._s("full")?.state;
@@ -449,6 +473,7 @@ ${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><
     });
     $("pinj").textContent = fmtW(pinj);
     $("pfc").textContent = fmtN(pfc, 0) + " kWh";
+    ["sbk", "smn", "smx"].forEach((k) => { const el = $(k); if (el) { const v = this._pend[k] ?? this._v(k); el.textContent = isNaN(v) ? "–" : fmtN(v, 0) + " %"; } });
     const auto = this._s("thra")?.state === "on", pa = this._s("pfc")?.attributes || {};
     $("thrA").classList.toggle("on", auto); $("thrM").classList.toggle("on", !auto);
     const recV = pa.recommended_kwh;

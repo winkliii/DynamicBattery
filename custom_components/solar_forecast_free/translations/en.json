@@ -66,7 +66,10 @@
           "price_entity": "Export price entity (for the gain)",
           "price": "Export price per kWh (for the gain)",
           "notify_recommendation": "Notify when turning it on is recommended",
-          "extra_load_entities": "Other big loads (optional)"
+          "extra_load_entities": "Other big loads (optional)",
+          "backup_soc_entity": "Backup reserve (optional)",
+          "min_soc_entity": "Minimum discharge (optional)",
+          "max_soc_entity": "Maximum charge (optional)"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -80,7 +83,10 @@
           "min_step_w": "The limit only changes by at least this (or to 0 / max).",
           "price": "Used when no entity is chosen.",
           "notify_recommendation": "A notification once a day while the optimisation is off and the forecast shows production that would be cut.",
-          "extra_load_entities": "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."
+          "extra_load_entities": "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car.",
+          "backup_soc_entity": "Inverter setting in %, e.g. Huawei Backup power SOC. The battery is not counted below it.",
+          "min_soc_entity": "Inverter setting in %, e.g. Huawei End-of-discharge SOC.",
+          "max_soc_entity": "Inverter setting in %, e.g. Huawei End-of-charge SOC. The battery counts as full here."
         }
       },
       "forecast": {

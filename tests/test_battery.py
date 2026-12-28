@@ -254,3 +254,14 @@ def test_full_time() -> None:
     r = simulate_day(day, P, 8.8, 7.2, 20, 20.9, _total(day))
     assert r.full_h_normal is not None and r.full_h_optimised is not None
     assert r.full_h_optimised > r.full_h_normal  # the delayed battery fills later
+
+
+def test_end_of_charge_and_floor() -> None:
+    par = replace(P, max_soc=90, min_soc=30)
+    d = decide(replace(SUNNY, soc=50), par)
+    assert d.details["needed_kwh"] == 8  # up to 90 %, not 100 %
+    assert next_morning_soc(35, par, 10) == 30
+    assert time_to_full_h(50, 4000, 20, 90) == pytest.approx(2.0)
+    day = _day(11)
+    r = simulate_day(day, par, 8.8, 7.2, 30, 20.9, _total(day))
+    assert r.soc_end_normal == pytest.approx(90)

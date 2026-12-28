@@ -323,3 +323,22 @@ async def test_time_to_full(hass: HomeAssistant, mock_api, calls) -> None:
     entry = await _setup(hass)
     ttf = hass.states.get(_eid(hass, entry, "sensor", "battery_time_to_full"))
     assert float(ttf.state) == 600  # 50 % of 20 kWh at 1 kW
+
+
+async def test_soc_settings_from_the_inverter(hass: HomeAssistant, mock_api, calls) -> None:
+    hass.states.async_set(
+        "number.max_soc", "90", {"unit_of_measurement": "%", "min": 50, "max": 100}
+    )
+    hass.states.async_set("number.backup_soc", "30", {"unit_of_measurement": "%"})
+    hass.states.async_set("number.end_of_discharge", "5", {"unit_of_measurement": "%"})
+    entry = await _setup(
+        hass,
+        max_soc_entity="number.max_soc",
+        backup_soc_entity="number.backup_soc",
+        min_soc_entity="number.end_of_discharge",
+    )
+    opt = entry.runtime_data.optimizer
+    assert opt.params.max_soc == 90 and opt.params.min_soc == 30
+    ttf = hass.states.get(_eid(hass, entry, "sensor", "battery_time_to_full"))
+    assert float(ttf.state) == 480  # 40 % of 20 kWh at 1 kW
+    assert opt.card_info()["soc_settings"]["backup"]["value"] == 30

@@ -107,6 +107,9 @@ CONF_BAT_INTERVAL: Final = "battery_interval_s"
 CONF_SHOW_PANEL: Final = "show_panel"
 CONF_NOTIFY_RECOMMEND: Final = "notify_recommendation"
 CONF_EXTRA_LOADS: Final = "extra_load_entities"
+CONF_BACKUP_SOC_ENTITY: Final = "backup_soc_entity"
+CONF_MIN_SOC_ENTITY: Final = "min_soc_entity"
+CONF_MAX_SOC_ENTITY: Final = "max_soc_entity"
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
@@ -142,6 +145,9 @@ BATTERY_KEYS: Final = (
     CONF_SHOW_PANEL,
     CONF_NOTIFY_RECOMMEND,
     CONF_EXTRA_LOADS,
+    CONF_BACKUP_SOC_ENTITY,
+    CONF_MIN_SOC_ENTITY,
+    CONF_MAX_SOC_ENTITY,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

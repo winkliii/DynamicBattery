@@ -226,6 +226,15 @@ puterea de încărcare de acum, actualizat în timp real, iar altfel ora la care
 bateria va fi plină după prognoză. Senzori: „Timp până la baterie plină” (min)
 și „Baterie plină la (prognoză)”.
 
+### Setările bateriei din invertor
+
+Rezerva pentru backup, descărcarea minimă și încărcarea maximă (în %) se iau din
+setările invertorului (detectate automat, ex. Huawei *Backup power SOC*,
+*End-of-discharge SOC*, *End-of-charge SOC*; Deye *shutdown SOC*…). Se văd pe
+pagină și se pot schimba de acolo (− / +, scris direct în invertor). Bateria se
+socotește plină la încărcarea maximă; peste noapte nu se socotește sub cea mai
+mare dintre rezervă și descărcarea minimă.
+
 ### Regulile
 
 La fiecare 2 minute (se poate schimba):

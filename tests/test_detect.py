@@ -15,6 +15,9 @@ HUAWEI = {
     "number.emma_maximum_power_for_charging_batteries_from_grid": ("number", None, "W"),
     "number.charger_scheduled_charging_power": ("number", None, "kW"),
     "number.inverter_end_of_charge_soc": ("number", None, "%"),
+    "number.inverter_backup_power_soc": ("number", None, "%"),
+    "number.batteries_end_of_discharge_soc": ("number", None, "%"),
+    "number.inverter_grid_charge_cutoff_soc": ("number", None, "%"),
     "sensor.batteries_state_of_capacity": ("sensor", "battery", "%"),
     "sensor.batteries_charge_discharge_power": ("sensor", "power", "W"),
     "sensor.battery_1_charge_discharge_power": ("sensor", "power", "W"),
@@ -88,6 +91,9 @@ async def test_detects_a_huawei_installation(hass: HomeAssistant) -> None:
     } <= set(extras)
     assert "sensor.boiler_modulation_power" not in extras
     assert "sensor.computer_power" not in extras
+    assert f["backup_soc_entity"] == "number.inverter_backup_power_soc"
+    assert f["min_soc_entity"] == "number.batteries_end_of_discharge_soc"
+    assert f["max_soc_entity"] == "number.inverter_end_of_charge_soc"
     assert res["signs_known"] is True
 
 
@@ -100,6 +106,8 @@ async def test_deye_signs_and_grid_meter(hass: HomeAssistant) -> None:
             "sensor.deye_battery_power": ("sensor", "power", "W"),
             "sensor.deye_grid_power": ("sensor", "power", "W"),
             "sensor.deye_grid_power_l1": ("sensor", "power", "W"),
+            "number.deye_battery_shutdown_soc": ("number", None, "%"),
+            "number.deye_battery_restart_soc": ("number", None, "%"),
         },
         "solarman",
         None,
@@ -111,6 +119,7 @@ async def test_deye_signs_and_grid_meter(hass: HomeAssistant) -> None:
     assert f["battery_power_invert"] is True
     assert f["grid_export_entity"] == "sensor.deye_grid_power"
     assert f["grid_export_invert"] is True
+    assert f["min_soc_entity"] == "number.deye_battery_shutdown_soc"
 
 
 async def test_nothing_to_find(hass: HomeAssistant) -> None:

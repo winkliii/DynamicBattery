@@ -222,6 +222,15 @@ current charging power, updated live, and otherwise the time the battery will
 be full from the forecast. Sensors: *Time until battery full* (min) and
 *Battery full at (forecast)*.
 
+### Battery settings of the inverter
+
+Backup reserve, minimum discharge and maximum charge (all in %) are taken from
+the inverter's own settings (detected automatically, e.g. Huawei *Backup power
+SOC*, *End-of-discharge SOC*, *End-of-charge SOC*; Deye *shutdown SOC*…). They
+are shown on the page and can be changed there (− / +, written to the
+inverter). The battery counts as full at the maximum charge; overnight it is
+not counted below the higher of the backup reserve and the minimum discharge.
+
 ### The rules
 
 Every 2 minutes (configurable):

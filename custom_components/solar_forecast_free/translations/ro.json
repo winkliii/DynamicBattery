@@ -66,7 +66,10 @@
           "price_entity": "Entitatea cu prețul energiei injectate (pentru câștig)",
           "price": "Prețul energiei injectate pe kWh (pentru câștig)",
           "notify_recommendation": "Notificare când e recomandată pornirea",
-          "extra_load_entities": "Alți consumatori mari (opțional)"
+          "extra_load_entities": "Alți consumatori mari (opțional)",
+          "backup_soc_entity": "Rezervă pentru backup (opțional)",
+          "min_soc_entity": "Descărcare minimă (opțional)",
+          "max_soc_entity": "Încărcare maximă (opțional)"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -80,7 +83,10 @@
           "min_step_w": "Limita se schimbă doar cu cel puțin atât (sau la 0 / maxim).",
           "price": "Folosit dacă nu alegi o entitate.",
           "notify_recommendation": "O notificare pe zi, cât optimizarea e oprită și prognoza arată producție care s-ar pierde.",
-          "extra_load_entities": "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."
+          "extra_load_entities": "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina.",
+          "backup_soc_entity": "Setarea invertorului, în %, ex. Huawei Backup power SOC. Sub ea bateria nu se socotește.",
+          "min_soc_entity": "Setarea invertorului, în %, ex. Huawei End-of-discharge SOC.",
+          "max_soc_entity": "Setarea invertorului, în %, ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."
         }
       },
       "forecast": {

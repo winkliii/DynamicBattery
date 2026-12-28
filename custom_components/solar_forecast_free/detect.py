@@ -13,6 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    CONF_BACKUP_SOC_ENTITY,
     CONF_BAT_LIMIT_ENTITY,
     CONF_BAT_POWER_ENTITY,
     CONF_BAT_POWER_INVERT,
@@ -21,6 +22,8 @@ from .const import (
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXTRA_LOADS,
+    CONF_MAX_SOC_ENTITY,
+    CONF_MIN_SOC_ENTITY,
     DOMAIN,
 )
 
@@ -259,6 +262,71 @@ def _car(cands: list[_Candidate]) -> list[tuple[_Candidate, str]]:
     return _ranked(scored, 3)
 
 
+SOC_SETTINGS = {
+    CONF_BACKUP_SOC_ENTITY: (
+        "backup power SOC",
+        (
+            "backup_power_soc",
+            "backup_soc",
+            "reserve_soc",
+            "soc_reserve",
+            "backup_reserve",
+            "battery_reserve",
+            "reserve_capacity",
+        ),
+        (),
+    ),
+    CONF_MIN_SOC_ENTITY: (
+        "end of discharge SOC",
+        (
+            "end_of_discharge_soc",
+            "discharge_cutoff_soc",
+            "discharge_cut_off_soc",
+            "min_soc",
+            "minimum_soc",
+            "battery_shutdown_soc",
+            "shutdown_soc",
+            "low_soc",
+            "discharge_limit_soc",
+            "over_discharge_soc",
+        ),
+        ("grid", "restart", "warning", "alarm"),
+    ),
+    CONF_MAX_SOC_ENTITY: (
+        "end of charge SOC",
+        (
+            "end_of_charge_soc",
+            "charge_cutoff_soc",
+            "charge_cut_off_soc",
+            "max_soc",
+            "maximum_soc",
+            "charge_limit_soc",
+            "max_charge_soc",
+        ),
+        ("grid", "discharg"),
+    ),
+}
+
+
+def _soc_setting(
+    cands: list[_Candidate], inv: str | None, words: tuple[str, ...], bad: tuple[str, ...]
+) -> tuple[_Candidate, str] | None:
+    scored = []
+    for c in cands:
+        if c.unit != "%" or c.entity_id.split(".")[0] not in ("number", "sensor", "input_number"):
+            continue
+        if not _has(c, *words):
+            continue
+        s, why = _bonus(c, inv)
+        s += 4
+        if c.entity_id.startswith("number."):
+            s += 2  # an adjustable setting, not a reading
+        if _has(c, *bad) or _has(c, "car", "ev_", "vehicle", "phone"):
+            s -= 8
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 4)
+
+
 EXTRA_WORDS = {
     "heat pump": ("heat_pump", "pompa_caldura", "pompa_de_caldura", "heatpump"),
     "pool": ("piscin", "pool"),
@@ -306,6 +374,10 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         if res:
             found[key] = res[0].entity_id
             why[key] = res[1]
+    for key, (label, words, bad) in SOC_SETTINGS.items():
+        if res := _soc_setting(cands, inv, words, bad):
+            found[key] = res[0].entity_id
+            why[key] = ", ".join(x for x in (label, res[1]) if x)
     alternatives: dict[str, list[dict[str, str]]] = {}
     cars = _car(cands)
     if cars:

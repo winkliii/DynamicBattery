@@ -33,6 +33,7 @@ from .battery import (
     time_to_full_h,
 )
 from .const import (
+    CONF_BACKUP_SOC_ENTITY,
     CONF_BAT_INTERVAL,
     CONF_BAT_LIMIT_ENTITY,
     CONF_BAT_POWER_ENTITY,
@@ -50,6 +51,8 @@ from .const import (
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_KW,
     CONF_MAX_CHARGE_W,
+    CONF_MAX_SOC_ENTITY,
+    CONF_MIN_SOC_ENTITY,
     CONF_MIN_STEP_W,
     CONF_NOTIFY_RECOMMEND,
     CONF_PRICE,
@@ -155,7 +158,39 @@ class BatteryOptimizer:
             car_threshold_w=float(c.get(CONF_CAR_THRESHOLD_W, DEFAULT_CAR_THRESHOLD_W)),
             export_threshold_w=self.export_threshold_w,
             forecast_threshold_kwh=self.effective_threshold_kwh,
+            **self._soc_limits(),
         )
+
+    def _soc_limits(self) -> dict[str, float]:
+        """End-of-charge and lowest usable SOC, read from the inverter settings."""
+        st = self.hass.states.get
+        c = self.cfg
+        out: dict[str, float] = {}
+        top = _float(st(c.get(CONF_MAX_SOC_ENTITY) or ""))
+        if top is not None and 1 <= top <= 100:
+            out["max_soc"] = top
+        floors = [
+            v
+            for k in (CONF_MIN_SOC_ENTITY, CONF_BACKUP_SOC_ENTITY)
+            if (v := _float(st(c.get(k) or ""))) is not None and 0 <= v < 100
+        ]
+        if floors:
+            out["min_soc"] = max(floors)
+        return out
+
+    def soc_settings(self) -> dict[str, Any]:
+        """The three battery settings for the page."""
+        st = self.hass.states.get
+        c = self.cfg
+        return {
+            key: {"entity_id": c.get(conf), "value": _float(st(c.get(conf) or ""))}
+            for key, conf in (
+                ("backup", CONF_BACKUP_SOC_ENTITY),
+                ("min", CONF_MIN_SOC_ENTITY),
+                ("max", CONF_MAX_SOC_ENTITY),
+            )
+            if c.get(conf)
+        }
 
     @property
     def effective_threshold_kwh(self) -> float:
@@ -301,7 +336,8 @@ class BatteryOptimizer:
         soc = _float(st(c.get(CONF_BAT_SOC_ENTITY) or ""))
         power = power_w(st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT)))
         charge = max(power, 0.0) if power is not None else None
-        hours = time_to_full_h(soc, charge, self.params.capacity_kwh)
+        par = self.params
+        hours = time_to_full_h(soc, charge, par.capacity_kwh, par.max_soc)
         return {
             "soc": soc,
             "charge_w": charge,
@@ -652,4 +688,5 @@ class BatteryOptimizer:
             "recommendation": self.recommendation,
             "threshold": self.threshold_info(),
             "live": self.live_charge(),
+            "soc_settings": self.soc_settings(),
         }
