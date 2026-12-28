@@ -73,7 +73,9 @@
           "discharge_limit_entity": "Limita de descărcare (pentru verificarea semnelor)",
           "pv_limit_entity": "Limita de producție (pentru verificarea semnelor)",
           "house_meter_separate": "Am contor separat pentru consumul casei în tablou",
-          "house_meter_entity": "Contorul casei"
+          "house_meter_entity": "Contorul casei",
+          "car_meter_separate": "Am smartmeter separat la stația de încărcare",
+          "car_meter_entity": "Smartmeter stație de încărcare"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -94,7 +96,9 @@
           "discharge_limit_entity": "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power.",
           "pv_limit_entity": "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating.",
           "house_meter_separate": "Bifează dacă ai în tablou un contor doar pentru casă, separat de stația mașinii. Nebifat: consumul casei = consumul total minus mașina.",
-          "house_meter_entity": "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”."
+          "house_meter_entity": "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”.",
+          "car_meter_separate": "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației.",
+          "car_meter_entity": "Puterea măsurată de smartmeterul stației."
         }
       },
       "forecast": {

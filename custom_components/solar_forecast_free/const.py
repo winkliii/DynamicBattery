@@ -114,6 +114,8 @@ CONF_DISCHARGE_LIMIT_ENTITY: Final = "discharge_limit_entity"
 CONF_PV_LIMIT_ENTITY: Final = "pv_limit_entity"
 CONF_HOUSE_ENTITY: Final = "house_meter_entity"
 CONF_HOUSE_SEPARATE: Final = "house_meter_separate"
+CONF_CAR_METER_SEPARATE: Final = "car_meter_separate"
+CONF_CAR_METER_ENTITY: Final = "car_meter_entity"
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
@@ -156,6 +158,8 @@ BATTERY_KEYS: Final = (
     CONF_PV_LIMIT_ENTITY,
     CONF_HOUSE_ENTITY,
     CONF_HOUSE_SEPARATE,
+    CONF_CAR_METER_SEPARATE,
+    CONF_CAR_METER_ENTITY,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

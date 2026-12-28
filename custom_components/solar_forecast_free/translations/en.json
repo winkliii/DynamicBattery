@@ -73,7 +73,9 @@
           "discharge_limit_entity": "Discharge limit (for the sign check)",
           "pv_limit_entity": "Production limit (for the sign check)",
           "house_meter_separate": "I have a separate meter for the house in the panel",
-          "house_meter_entity": "House meter"
+          "house_meter_entity": "House meter",
+          "car_meter_separate": "I have a separate smart meter on the EV charger",
+          "car_meter_entity": "EV charger smart meter"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -94,7 +96,9 @@
           "discharge_limit_entity": "The number with the maximum discharging power, e.g. Huawei Maximum discharging power.",
           "pv_limit_entity": "The number with the inverter output power limit, e.g. Huawei Power derating.",
           "house_meter_separate": "Tick if a meter in the panel measures only the house, without the car charger. Unticked: house = total consumption minus the car.",
-          "house_meter_entity": "Power measured on the house alone (without the car). Used by \"Battery covers only the house\"."
+          "house_meter_entity": "Power measured on the house alone (without the car). Used by \"Battery covers only the house\".",
+          "car_meter_separate": "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used.",
+          "car_meter_entity": "Power measured by the charger's smart meter."
         }
       },
       "forecast": {

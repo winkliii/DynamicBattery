@@ -89,7 +89,9 @@ const TXT = {
       battery_power_invert: ["Inversează semnul puterii bateriei", "Bifează dacă senzorul e negativ la încărcare."],
       grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
       grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
-      car_charger_entity: ["Stația de încărcare auto (opțional)", "Puterea stației / contorul ei."],
+      car_meter_separate: ["Am smartmeter separat la stația de încărcare", "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației."],
+      car_meter_entity: ["Smartmeter stație de încărcare", "Puterea măsurată de smartmeterul stației."],
+      car_charger_entity: ["Stația de încărcare auto (opțional)", "Puterea dată de integrarea stației."],
       backup_soc_entity: ["Rezervă pentru backup (opțional)", "Setarea invertorului, în %: ex. Huawei Backup power SOC."],
       min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
@@ -194,7 +196,9 @@ const TXT = {
       battery_power_invert: ["Invert battery power sign", "Tick if the sensor is negative while charging."],
       grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
       grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
-      car_charger_entity: ["EV charger (optional)", "Charger power / its meter."],
+      car_meter_separate: ["I have a separate smart meter on the EV charger", "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used."],
+      car_meter_entity: ["EV charger smart meter", "Power measured by the charger's smart meter."],
+      car_charger_entity: ["EV charger (optional)", "Power reported by the charger's integration."],
       backup_soc_entity: ["Backup reserve (optional)", "Inverter setting in %: e.g. Huawei Backup power SOC."],
       min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
@@ -224,6 +228,8 @@ const FIELDS = [
   ["ent", "battery_power_invert", { boolean: {} }],
   ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "grid_export_invert", { boolean: {} }],
+  ["ent", "car_meter_separate", { boolean: {} }],
+  ["ent", "car_meter_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "car_charger_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "backup_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
   ["ent", "min_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
@@ -759,6 +765,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       if (!host) return;
       host.innerHTML = "";
       if (key === "house_meter_entity") host.style.display = this._form.house_meter_separate ? "" : "none";
+      if (key === "car_meter_entity") host.style.display = this._form.car_meter_separate ? "" : "none";
+      if (key === "car_charger_entity") host.style.display = this._form.car_meter_separate ? "none" : "";
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
@@ -766,7 +774,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         el.hass = this._hass; el.selector = selector; el.label = label; el.helper = help;
         el.value = this._form[key] === "" ? undefined : this._form[key];
         el.required = false;
-        el.addEventListener("value-changed", (e) => { this._form[key] = e.detail.value ?? ""; if (key === "house_meter_separate") this._renderFields(); });
+        el.addEventListener("value-changed", (e) => { this._form[key] = e.detail.value ?? ""; if (key === "house_meter_separate" || key === "car_meter_separate") this._renderFields(); });
         host.appendChild(el);
       } else {
         const isBool = !!selector.boolean, isNum = !!selector.number;

@@ -528,3 +528,17 @@ async def test_house_without_separate_meter(hass: HomeAssistant, mock_api, calls
     hass.states.async_set("sensor.load", "7800", {"unit_of_measurement": "W"})
     hass.states.async_set("sensor.car", "7200", {"unit_of_measurement": "W"})
     assert opt.house_w() == 600
+
+
+async def test_car_smart_meter(hass: HomeAssistant, mock_api, calls) -> None:
+    """Ticked: the car's power comes from the separate smart meter."""
+    entry = await _setup(hass, car_meter_separate=True, car_meter_entity="sensor.car_meter")
+    opt = entry.runtime_data.optimizer
+    hass.states.async_set("sensor.car", "0", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.car_meter", "7100", {"unit_of_measurement": "W"})
+    assert opt.car_entity() == "sensor.car_meter" and opt.car_w() == 7100
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "car_meter_separate": False}
+    )
+    await hass.async_block_till_done()
+    assert entry.runtime_data.optimizer.car_entity() == "sensor.car"

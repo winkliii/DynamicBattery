@@ -41,6 +41,8 @@ from .const import (
     CONF_BAT_SOC_ENTITY,
     CONF_CAPACITY_KWH,
     CONF_CAR_ENTITY,
+    CONF_CAR_METER_ENTITY,
+    CONF_CAR_METER_SEPARATE,
     CONF_CAR_THRESHOLD_W,
     CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_EXPORT_ENTITY,
@@ -311,11 +313,18 @@ class BatteryOptimizer:
         load = power_w(st(c.get(CONF_LOAD_ENTITY) or ""))
         if load is None:
             return None
-        car = power_w(st(c.get(CONF_CAR_ENTITY) or "")) or 0.0
+        car = power_w(st(self.car_entity() or "")) or 0.0
         return max(load - max(car, 0.0), 0.0)
 
+    def car_entity(self) -> str | None:
+        """The car's power: the separate smart meter if ticked, else the charger."""
+        c = self.cfg
+        if c.get(CONF_CAR_METER_SEPARATE) and c.get(CONF_CAR_METER_ENTITY):
+            return c[CONF_CAR_METER_ENTITY]
+        return c.get(CONF_CAR_ENTITY)
+
     def car_w(self) -> float:
-        car = power_w(self.hass.states.get(self.cfg.get(CONF_CAR_ENTITY) or ""))
+        car = power_w(self.hass.states.get(self.car_entity() or ""))
         return max(car or 0.0, 0.0)
 
     async def _write_w(self, entity_id: str, watts: float) -> bool:
@@ -464,7 +473,7 @@ class BatteryOptimizer:
         st = self.hass.states.get
         c = self.cfg
         total = 0.0
-        car = c.get(CONF_CAR_ENTITY)
+        car = self.car_entity()
         if car:
             value = power_w(st(car))
             if value is None:
@@ -862,7 +871,7 @@ class BatteryOptimizer:
             "battery_power_invert": bool(c.get(CONF_BAT_POWER_INVERT)),
             "export_entity": c.get(CONF_EXPORT_ENTITY),
             "export_invert": bool(c.get(CONF_EXPORT_INVERT)),
-            "car_entity": c.get(CONF_CAR_ENTITY),
+            "car_entity": self.car_entity(),
             "extra_load_entities": list(c.get(CONF_EXTRA_LOADS) or []),
             "pv_entity": c.get(CONF_PV_POWER_ENTITY),
             "price_entity": c.get(CONF_PRICE_ENTITY),
@@ -884,7 +893,7 @@ class BatteryOptimizer:
             "house_only_active": self.house_only_active,
             "house_w": self.house_w(),
             "discharge_limit_w": self._discharge_now_w(),
-            "can_house_only": bool(c.get(CONF_DISCHARGE_LIMIT_ENTITY) and c.get(CONF_CAR_ENTITY)),
+            "can_house_only": bool(c.get(CONF_DISCHARGE_LIMIT_ENTITY) and self.car_entity()),
             "can_check": bool(
                 c.get(CONF_DISCHARGE_LIMIT_ENTITY)
                 and c.get(CONF_PV_LIMIT_ENTITY)
