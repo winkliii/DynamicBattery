@@ -104,7 +104,12 @@ class HouseOnlySwitch(SolarForecastEntity, SwitchEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Is it lowering the discharge now."""
-        return {"active": self._opt.house_only_active, "house_w": self._opt.house_w()}
+        return {
+            "active": self._opt.house_only_active,
+            "house_w": self._opt.house_w(),
+            "car_w": self._opt.car_w(),
+            "pv_w": self._opt.pv_w(),
+        }
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Cover only the house."""

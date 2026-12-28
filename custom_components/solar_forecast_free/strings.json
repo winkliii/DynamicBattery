@@ -316,7 +316,7 @@
         "name": "Calculate daily threshold automatically"
       },
       "battery_house_only": {
-        "name": "Battery covers only the house"
+        "name": "Car: solar surplus by day, grid at night"
       }
     },
     "number": {

@@ -316,7 +316,7 @@
         "name": "Prag zilnic calculat automat"
       },
       "battery_house_only": {
-        "name": "Bateria acoperă doar consumul casei"
+        "name": "Mașina: ziua din surplus, noaptea din rețea"
       }
     },
     "number": {

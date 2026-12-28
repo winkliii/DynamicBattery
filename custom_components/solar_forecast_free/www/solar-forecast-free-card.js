@@ -27,10 +27,13 @@ const TXT = {
     socBackup: "Rezervă pentru backup", socBackupD: "nu se descarcă sub ea cât e rețea (invertor)",
     socMin: "Descărcare minimă", socMinD: "pragul de jos al bateriei (invertor)",
     socMax: "Încărcare maximă", socMaxD: "până unde se încarcă (invertor)",
-    hso: "Bateria acoperă doar consumul casei", on1: "Da", off1: "Nu",
-    hsoOff: "bateria se descarcă normal, și pentru mașină",
-    hsoWait: "activ: când se încarcă mașina, bateria dă doar cât consumă casa",
-    hsoAct: "mașina se încarcă din rețea · bateria dă doar casei ({h})",
+    hso: "Încărcare mașină", on1: "Da", off1: "Nu",
+    carHelp: "Se aplică imediat. „Ziua din surplus, noaptea din rețea”: când se încarcă mașina, bateria dă doar cât consumă casa — ziua mașina ia surplusul solar, noaptea din rețea. Are nevoie de limita de descărcare și de contorul mașinii (mai jos).",
+    carBat: "Bateria poate încărca mașina", carSur: "Ziua din surplus solar, noaptea din rețea",
+    hsoOff: "bateria se descarcă și pentru mașină",
+    hsoWait: "bateria nu dă mașinii: ziua mașina ia surplusul solar, noaptea curentul din rețea; bateria dă doar casei",
+    hsoDay: "acum (zi): mașina ia surplusul solar · bateria dă doar casei ({h})",
+    hsoNight: "acum (fără producție): mașina se încarcă din rețea · bateria dă doar casei ({h})",
     hsoNeed: "trebuie alese în ⚙ Setări limita de descărcare și contorul mașinii",
     thrMode: "Pragul zilnic", thrAuto: "Automat", thrManual: "Manual",
     thrRec: (v) => `recomandat azi: <b>${v} kWh</b> (de aici încărcarea normală ar începe să piardă producție)`,
@@ -134,10 +137,13 @@ const TXT = {
     socBackup: "Backup reserve", socBackupD: "not discharged below this while the grid is up (inverter)",
     socMin: "Minimum discharge", socMinD: "lowest battery level (inverter)",
     socMax: "Maximum charge", socMaxD: "charged up to this (inverter)",
-    hso: "Battery covers only the house", on1: "Yes", off1: "No",
-    hsoOff: "the battery discharges normally, also for the car",
-    hsoWait: "on: while the car charges, the battery gives only what the house uses",
-    hsoAct: "the car charges from the grid · the battery feeds only the house ({h})",
+    hso: "Car charging", on1: "Yes", off1: "No",
+    carHelp: "Applies at once. \"Solar surplus by day, grid at night\": while the car charges, the battery gives only what the house uses — by day the car takes the solar surplus, at night the grid. Needs the discharge limit and the car meter (below).",
+    carBat: "The battery may charge the car", carSur: "Solar surplus by day, grid at night",
+    hsoOff: "the battery also discharges into the car",
+    hsoWait: "the battery never feeds the car: by day the car takes the solar surplus, at night the grid; the battery feeds only the house",
+    hsoDay: "now (day): the car takes the solar surplus · the battery feeds only the house ({h})",
+    hsoNight: "now (no production): the car charges from the grid · the battery feeds only the house ({h})",
     hsoNeed: "choose the discharge limit and the car meter in ⚙ Settings",
     thrMode: "Daily threshold", thrAuto: "Automatic", thrManual: "Manual",
     thrRec: (v) => `recommended today: <b>${v} kWh</b> (from here normal charging would start to lose production)`,
@@ -403,7 +409,7 @@ class SolarForecastFreeCard extends HTMLElement {
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
 <ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
-${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><span class="seg"><button class="sg" id="hsoY">${t.on1}</button><button class="sg" id="hsoN">${t.off1}</button></span></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
+${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><select id="hsoSel" class="sel"><option value="off">${t.carBat}</option><option value="on">${t.carSur}</option></select></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
 <div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
@@ -438,6 +444,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
     if (has("dsave")) { this._saveSettings(); return; }
     if (has("ddetect")) { this._detect(); return; }
+    if (has("dcar")) return;
     if (has("dcheck")) { this._check(); return; }
     if (has("tabF")) { this._tab("F"); return; }
     if (has("tabB")) { this._tab("B"); return; }
@@ -446,8 +453,6 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const pdel = p.find((n) => n.dataset && n.dataset.pdel !== undefined);
     if (pdel) { this._fc.planes.splice(+pdel.dataset.pdel, 1); this._fcDirty = true; this._renderPlanes(); return; }
     if (ev.target.closest && ev.target.closest("#setH")) { this._setOpen = !this._setOpen; localStorage.setItem("dynbat_set_open", this._setOpen ? "1" : "0"); this._update(); return; }
-    if (has("hsoY") && this._E?.hso) { this._hass.callService("switch", "turn_on", { entity_id: this._E.hso }); return; }
-    if (has("hsoN") && this._E?.hso) { this._hass.callService("switch", "turn_off", { entity_id: this._E.hso }); return; }
     if (has("thrA") && this._E?.thra) { this._hass.callService("switch", "turn_on", { entity_id: this._E.thra }); return; }
     if (has("thrM") && this._E?.thra) { this._hass.callService("switch", "turn_off", { entity_id: this._E.thra }); return; }
     if (has("thrU") && this._E?.pfc) {
@@ -576,10 +581,13 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       $("setChev").setAttribute("icon", this._setOpen ? "mdi:chevron-up" : "mdi:chevron-down");
       $("setSum").textContent = this._setOpen ? "" : [`${t.expThr} ${fmtW(pinj)}`, `${t.thrMode} ${fmtN(pfc, 0)} kWh${auto ? " (" + t.thrAuto.toLowerCase() + ")" : ""}`].join(" · ");
     }
-    if (this._E?.hso && $("hsoY")) {
+    if (this._E?.hso && $("hsoSel")) {
+      const sel = $("hsoSel");
+      if (!sel._b) { sel._b = 1; sel.addEventListener("change", () => this._hass.callService("switch", sel.value === "on" ? "turn_on" : "turn_off", { entity_id: this._E.hso })); }
       const hs = this._hass.states[this._E.hso], on = hs?.state === "on", act = hs?.attributes?.active, bi = this._entry?.battery || {};
-      $("hsoY").classList.toggle("on", on); $("hsoN").classList.toggle("on", !on);
-      $("hsod").textContent = !bi.can_house_only ? t.hsoNeed : !on ? t.hsoOff : act ? t.hsoAct.replace("{h}", fmtW(hs.attributes.house_w)) : t.hsoWait;
+      if (document.activeElement !== this && this.shadowRoot.activeElement !== sel) sel.value = on ? "on" : "off";
+      const sun = (hs?.attributes?.pv_w ?? 0) > 50;
+      $("hsod").textContent = !bi.can_house_only ? t.hsoNeed : !on ? t.hsoOff : act ? (sun ? t.hsoDay : t.hsoNight).replace("{h}", fmtW(hs.attributes.house_w)) : t.hsoWait;
     }
     const recV = pa.recommended_kwh;
     let rt = recV === null || recV === undefined ? t.thrRecNone : t.thrRec(fmtN(recV, 0));
@@ -633,7 +641,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
 <div class="tabs"><button class="tab" id="tabF">${t.tabF}</button><button class="tab" id="tabB">${t.tabB}</button></div>
 <div id="paneF"></div>
 <div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>
-<div class="chkbox"><b>${t.chk.title}</b><div class="m" style="margin:4px 0 6px">${this._entry.battery?.can_check ? t.chk.text : t.chk.manual}</div>${this._entry.battery?.can_check ? `<button class="btn" id="dcheck">${t.chk.run}</button>` : ""}<div class="m" id="chkres"></div></div>${html}</div>
+<div class="chkbox"><b>${t.chk.title}</b><div class="m" style="margin:4px 0 6px">${this._entry.battery?.can_check ? t.chk.text : t.chk.manual}</div>${this._entry.battery?.can_check ? `<button class="btn" id="dcheck">${t.chk.run}</button>` : ""}<div class="m" id="chkres"></div></div>${this._E?.hso ? `<div class="chkbox"><b>🚗 ${t.hso}</b><div style="margin:6px 0"><select id="dcar" class="sel"><option value="off">${t.carBat}</option><option value="on" ${this._hass.states[this._E.hso]?.state === "on" ? "selected" : ""}>${t.carSur}</option></select></div><div class="m">${t.carHelp}</div></div>` : ""}${html}</div>
 <div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
     this._renderFields();
     this._renderForecast();
@@ -760,6 +768,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   _renderFields() {
     const t = this._t, inner = this.shadowRoot.getElementById("dlgin"), haOk = this._haOk;
     if (!inner) return;
+    const dcar = this.shadowRoot.getElementById("dcar");
+    if (dcar && !dcar._b) { dcar._b = 1; dcar.addEventListener("change", () => this._hass.callService("switch", dcar.value === "on" ? "turn_on" : "turn_off", { entity_id: this._E.hso })); }
     FIELDS.forEach(([, key, selector]) => {
       const host = inner.querySelector(`[data-f="${key}"]`);
       if (!host) return;

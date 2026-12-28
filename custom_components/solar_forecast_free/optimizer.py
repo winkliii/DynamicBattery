@@ -316,6 +316,11 @@ class BatteryOptimizer:
         car = power_w(st(self.car_entity() or "")) or 0.0
         return max(load - max(car, 0.0), 0.0)
 
+    def pv_w(self) -> float | None:
+        """Solar production now, if a PV power entity is set."""
+        entity_id = self.cfg.get(CONF_PV_POWER_ENTITY)
+        return power_w(self.hass.states.get(entity_id)) if entity_id else None
+
     def car_entity(self) -> str | None:
         """The car's power: the separate smart meter if ticked, else the charger."""
         c = self.cfg
