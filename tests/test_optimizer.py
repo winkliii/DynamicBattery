@@ -421,3 +421,56 @@ async def test_export_sign_kept_when_plausible(
         async_fire_time_changed(hass)
         await hass.async_block_till_done()
     assert not entry.options.get("grid_export_invert")
+
+
+async def test_sign_check(hass: HomeAssistant, mock_api, calls, monkeypatch) -> None:
+    """The inverter is put in known states and the readings tell the signs."""
+    from custom_components.solar_forecast_free import calibrate
+
+    monkeypatch.setattr(calibrate, "SETTLE_S", 0)
+    monkeypatch.setattr(calibrate, "SAMPLE_GAP_S", 0)
+    for eid, val in (("number.discharge", "5000"), ("number.derating", "8800")):
+        hass.states.async_set(
+            eid, val, {"min": 0, "max": float(val), "step": 1, "unit_of_measurement": "W"}
+        )
+    entry = await _setup(
+        hass, discharge_limit_entity="number.discharge", pv_limit_entity="number.derating"
+    )
+    real = hass.data["test_set_value"]
+
+    async def inverter(call: ServiceCall) -> None:
+        """Simulate a house of 600 W whose grid sensor is positive while importing."""
+        eid = call.data["entity_id"]
+        if eid == LIMIT:
+            await real(call)
+            return
+        hass.states.async_set(eid, str(call.data["value"]), dict(hass.states.get(eid).attributes))
+        discharge = float(hass.states.get("number.discharge").state)
+        pv = float(hass.states.get("number.derating").state)
+        bat = -min(600, discharge) if pv == 0 else 0
+        hass.states.async_set(
+            "sensor.battery_power", str(bat / 1000), {"unit_of_measurement": "kW"}
+        )
+        hass.states.async_set(
+            "sensor.feed_in", str(600 + bat), {"unit_of_measurement": "W"}
+        )  # +import
+        hass.states.async_set("sensor.pv", "0" if pv == 0 else "4000", {"unit_of_measurement": "W"})
+
+    hass.services.async_register("number", "set_value", inverter)
+    result = await calibrate.async_check_signs(hass, entry.runtime_data.optimizer)
+    assert result["step1"]["grid"] == 600 and result["step1"]["pv"] == 0
+    assert result["grid_export_invert"] is True and result["grid_status"] == "inverted"
+    assert result["battery_power_invert"] is False and result["battery_status"] == "ok"
+    # everything put back
+    assert hass.states.get("number.discharge").state == "5000"
+    assert hass.states.get("number.derating").state == "8800"
+    assert hass.states.get(LIMIT).state == "7500"
+    assert entry.runtime_data.optimizer.checking is False
+
+
+async def test_sign_check_needs_the_limits(hass: HomeAssistant, mock_api, calls) -> None:
+    from custom_components.solar_forecast_free import calibrate
+
+    entry = await _setup(hass)
+    with pytest.raises(calibrate.CheckError):
+        await calibrate.async_check_signs(hass, entry.runtime_data.optimizer)

@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -95,6 +95,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_save_battery)
     websocket_api.async_register_command(hass, ws_detect)
     websocket_api.async_register_command(hass, ws_save_forecast)
+    websocket_api.async_register_command(hass, ws_check_signs)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -337,3 +338,27 @@ async def ws_save_forecast(
     hass.config_entries.async_update_entry(entry, options=options)
     hass.config_entries.async_schedule_reload(entry.entry_id)
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): f"{DOMAIN}/check_signs", vol.Required("entry_id"): str}
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_check_signs(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Put the inverter in known states for ~2 minutes and read the signs."""
+    from .calibrate import CheckError, async_check_signs  # noqa: PLC0415
+
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    optimizer = getattr(getattr(entry, "runtime_data", None), "optimizer", None)
+    if entry is None or entry.domain != DOMAIN or optimizer is None:
+        connection.send_error(msg["id"], "not_found", "Battery optimisation not configured")
+        return
+    try:
+        result = await async_check_signs(hass, optimizer)
+    except CheckError as err:
+        connection.send_error(msg["id"], "check_failed", str(err))
+        return
+    connection.send_result(msg["id"], result)

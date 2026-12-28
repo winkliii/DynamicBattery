@@ -42,6 +42,7 @@ from .const import (
     CONF_CAPACITY_KWH,
     CONF_CAR_ENTITY,
     CONF_CAR_THRESHOLD_W,
+    CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
@@ -57,6 +58,7 @@ from .const import (
     CONF_NOTIFY_RECOMMEND,
     CONF_PRICE,
     CONF_PRICE_ENTITY,
+    CONF_PV_LIMIT_ENTITY,
     CONF_PV_POWER_ENTITY,
     CONF_RESERVE_HOURS,
     CONF_SAFETY_FACTOR,
@@ -133,6 +135,7 @@ class BatteryOptimizer:
         self._gain_at: datetime | None = None
         self.recommendation: dict[str, Any] = {"state": REC_UNKNOWN, "days": []}
         self._sign_bad = 0
+        self.checking = False  # the sign check controls the inverter for a while
         self._notified_day = ""
         self._listeners: list[Callable[[], None]] = []
         self._unsub: list[CALLBACK_TYPE] = []
@@ -368,8 +371,14 @@ class BatteryOptimizer:
                 total += max(value, 0.0)
         return total
 
+    def notify(self) -> None:
+        """Update the entities."""
+        self._notify()
+
     async def async_tick(self, restore: bool = False) -> None:
         """Run the decision and change the limit if needed."""
+        if self.checking:
+            return
         try:
             self.calc_threshold_kwh = self._day_threshold(dt_util.now().date())
         except Exception:  # noqa: BLE001
@@ -646,6 +655,8 @@ class BatteryOptimizer:
         return None
 
     async def _check_export_sign(self) -> None:
+        if self.checking:
+            return
         verdict = self.export_impossible()
         if verdict is None:
             return
@@ -758,5 +769,12 @@ class BatteryOptimizer:
             "recommendation": self.recommendation,
             "threshold": self.threshold_info(),
             "live": self.live_charge(),
+            "checking": self.checking,
+            "can_check": bool(
+                c.get(CONF_DISCHARGE_LIMIT_ENTITY)
+                and c.get(CONF_PV_LIMIT_ENTITY)
+                and c.get(CONF_EXPORT_ENTITY)
+                and c.get(CONF_BAT_POWER_ENTITY)
+            ),
             "soc_settings": self.soc_settings(),
         }

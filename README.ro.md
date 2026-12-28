@@ -191,6 +191,28 @@ Apoi pornești **comutatorul „Optimizare baterie”** (după instalare e oprit
 > integrării, limita revine la maxim. Cât e oprit, integrarea nu atinge
 > invertorul.
 
+### Verificarea sensurilor la instalare (o singură dată)
+
+Senzorii de putere nu au toți același semn, iar un semn greșit strică
+optimizarea. În ⚙ Setări → 🔋 Baterie → **🧪 Verificarea sensurilor** →
+**Pornește verificarea (~2 min)**:
+
+1. limitele de încărcare și descărcare a bateriei = 0, producția invertorului
+   = 0 → casa ia tot din rețea: senzorul de rețea trebuie să arate **consum din
+   rețea**;
+2. descărcarea revine, producția și încărcarea tot 0 → bateria acoperă casa:
+   senzorul bateriei trebuie să arate **descărcare**.
+
+Valorile inițiale se pun mereu înapoi. Rezultatul bifează căsuțele
+*inversează*; apoi apeși Salvează. Are nevoie de `number`-ele cu limita de
+descărcare și limita de producție (Huawei: *Maximum discharging power*,
+*Power derating*; detectate automat). Fără ele, faci același lucru de mână
+(sau noaptea), cum scrie pe pagină.
+
+În plus, integrarea verifică mereu: fără producție (sau cu soarele apus) și cu
+bateria care nu se descarcă, injecția e imposibilă — dacă senzorul de rețea
+arată injecție 3 minute, semnul lui se întoarce și primești o notificare.
+
 ### O pornesc? — recomandarea
 
 Integrarea simulează ziua de azi (de acum încolo) și zilele următoare, cu

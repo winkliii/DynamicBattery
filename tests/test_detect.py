@@ -11,6 +11,8 @@ from custom_components.solar_forecast_free.detect import detect_entities
 HUAWEI = {
     "number.inverter_maximum_charging_power": ("number", None, "W"),
     "number.inverter_maximum_discharging_power": ("number", None, "W"),
+    "number.inverter_power_derating": ("number", None, "W"),
+    "number.emma_maximum_feed_grid_power": ("number", None, "W"),
     "number.inverter_grid_charge_maximum_power": ("number", None, "W"),
     "number.emma_maximum_power_for_charging_batteries_from_grid": ("number", None, "W"),
     "number.charger_scheduled_charging_power": ("number", None, "kW"),
@@ -91,6 +93,8 @@ async def test_detects_a_huawei_installation(hass: HomeAssistant) -> None:
     } <= set(extras)
     assert "sensor.boiler_modulation_power" not in extras
     assert "sensor.computer_power" not in extras
+    assert f["discharge_limit_entity"] == "number.inverter_maximum_discharging_power"
+    assert f["pv_limit_entity"] == "number.inverter_power_derating"
     assert f["backup_soc_entity"] == "number.inverter_backup_power_soc"
     assert f["min_soc_entity"] == "number.batteries_end_of_discharge_soc"
     assert f["max_soc_entity"] == "number.inverter_end_of_charge_soc"

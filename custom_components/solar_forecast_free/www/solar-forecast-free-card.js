@@ -52,6 +52,16 @@ const TXT = {
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
     tabF: "☀ Prognoză", tabB: "🔋 Baterie",
+    chk: {
+      title: "🧪 Verificarea sensurilor (la instalare)",
+      text: "Senzorii de putere nu au toți același semn. Ca optimizarea să funcționeze corect, verifică o dată în ce sens citesc. Procedura durează cam 2 minute: <b>1.</b> încărcarea și descărcarea bateriei = 0, producția invertorului = 0 → casa ia tot din rețea, deci senzorul de rețea trebuie să arate <b>consum din rețea</b>; <b>2.</b> descărcarea revine, producția și încărcarea tot 0 → bateria trebuie să arate <b>descărcare</b>. La final se pun înapoi valorile inițiale. Rezultatul completează bifele de semn de mai jos; apoi apeși Salvează. Ziua, cât durează, nu se produce.",
+      manual: "Lipsesc limita de descărcare sau limita de producție a invertorului, așa că verificarea nu se poate face automat. De mână: pune din aplicația invertorului încărcarea și descărcarea bateriei pe 0 și oprește producția (sau fă verificarea noaptea). Senzorul de rețea trebuie să arate consum din rețea; dacă arată injecție, bifează „Inversează semnul” la rețea. Apoi lasă bateria să se descarce: senzorul bateriei trebuie să fie negativ; dacă e pozitiv, bifează inversarea la baterie.",
+      run: "Pornește verificarea (~2 min)", running: "Verificare în curs… nu închide fereastra.",
+      confirm: "Pentru ~2 minute bateria nu se încarcă și nu se descarcă, iar invertorul nu produce. Apoi totul revine. Pornesc?",
+      grid: "Rețea", bat: "Baterie", pv: "Producție",
+      ok: "corect", inverted: "invers → am bifat inversarea", unclear: "neclar (putere prea mică), verifică de mână",
+      done: "Gata. Valorile inițiale au fost puse înapoi. Verifică bifele și apasă Salvează.",
+    },
     fc: {
       location: "Locația panourilor", inverter_kw: ["Puterea invertorului (kW)", "Limita de ieșire a invertorului; producția peste ea se taie."],
       max_ac_kw: ["Putere maximă AC (kW, opțional)", "Dacă e mai mică decât a invertorului (limitare)."],
@@ -76,6 +86,8 @@ const TXT = {
       backup_soc_entity: ["Rezervă pentru backup (opțional)", "Setarea invertorului, în %: ex. Huawei Backup power SOC."],
       min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
+      discharge_limit_entity: ["Limita de descărcare (pentru verificare)", "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power."],
+      pv_limit_entity: ["Limita de producție (pentru verificare)", "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating."],
       extra_load_entities: ["Alți consumatori mari (opțional)", "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."],
       pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
       house_load_entity: ["Consumul casei (pentru câștig)", "Puterea consumată de casă."],
@@ -136,6 +148,16 @@ const TXT = {
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
     tabF: "☀ Forecast", tabB: "🔋 Battery",
+    chk: {
+      title: "🧪 Sign check (at installation)",
+      text: "Power sensors do not all use the same sign. For the optimisation to work, check once which way they read. It takes about 2 minutes: <b>1.</b> battery charge and discharge = 0, inverter production = 0 → the house takes everything from the grid, so the grid sensor must show <b>import</b>; <b>2.</b> discharge back on, production and charge still 0 → the battery must show <b>discharging</b>. The original values are put back at the end. The result fills the sign checkboxes below; then press Save. During the day nothing is produced while it runs.",
+      manual: "The inverter's discharge limit or production limit is missing, so the check cannot run automatically. By hand: in the inverter app set battery charge and discharge to 0 and stop production (or check at night). The grid sensor must show import; if it shows export, tick \"Invert grid sign\". Then let the battery discharge: the battery sensor must be negative; if it is positive, tick the battery invert.",
+      run: "Run the check (~2 min)", running: "Check running… do not close this window.",
+      confirm: "For about 2 minutes the battery will not charge or discharge and the inverter will not produce. Then everything goes back. Start?",
+      grid: "Grid", bat: "Battery", pv: "Production",
+      ok: "correct", inverted: "inverted → invert ticked", unclear: "unclear (power too low), check by hand",
+      done: "Done. The original values were put back. Check the boxes and press Save.",
+    },
     fc: {
       location: "Location of the panels", inverter_kw: ["Inverter power (kW)", "Inverter output limit; production above it is cut."],
       max_ac_kw: ["Maximum AC power (kW, optional)", "If lower than the inverter's (limitation)."],
@@ -160,6 +182,8 @@ const TXT = {
       backup_soc_entity: ["Backup reserve (optional)", "Inverter setting in %: e.g. Huawei Backup power SOC."],
       min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
+      discharge_limit_entity: ["Discharge limit (for the check)", "The number with the maximum discharging power, e.g. Huawei Maximum discharging power."],
+      pv_limit_entity: ["Production limit (for the check)", "The number with the inverter power limit, e.g. Huawei Power derating."],
       extra_load_entities: ["Other big loads (optional)", "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."],
       pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
       house_load_entity: ["House consumption (for the gain)", "Power used by the house."],
@@ -186,6 +210,8 @@ const FIELDS = [
   ["ent", "backup_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
   ["ent", "min_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
   ["ent", "max_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
+  ["ent", "discharge_limit_entity", { entity: { domain: "number" } }],
+  ["ent", "pv_limit_entity", { entity: { domain: "number" } }],
   ["ent", "extra_load_entities", { entity: { domain: "sensor", device_class: "power", multiple: true } }],
   ["par", "max_charge_w", { number: { min: 0, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }, ""],
   ["par", "capacity_kwh", { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } }, 20],
@@ -219,7 +245,8 @@ async function sffLoadHaElements() {
   return !!customElements.get("ha-selector");
 }
 
-const CSS = `.tabs{display:flex;gap:6px;margin:6px 0 8px;border-bottom:1px solid var(--divider-color)}.tab{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent}.tab.on{color:var(--primary-color);border-bottom-color:var(--primary-color);font-weight:500}
+const CSS = `.chkbox{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--secondary-background-color)}
+.tabs{display:flex;gap:6px;margin:6px 0 8px;border-bottom:1px solid var(--divider-color)}.tab{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent}.tab.on{color:var(--primary-color);border-bottom-color:var(--primary-color);font-weight:500}
 .pl{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 34px;gap:6px;margin:4px 0;align-items:center}.pl.ph{font-size:12px;color:var(--secondary-text-color)}.pl input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:14px}
 .seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:999px;overflow:hidden}.sg{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.sg.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
 .rec{margin:10px 0 2px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;cursor:pointer}.rec .btn{margin-left:6px;vertical-align:middle}.rec.go{background:rgba(52,168,83,.14);border:1px solid rgba(52,168,83,.45)}.rec.ok{background:rgba(52,168,83,.08)}.rec.wa{background:rgba(232,113,10,.12);border:1px solid rgba(232,113,10,.4)}.rec.no{background:var(--secondary-background-color,rgba(127,127,127,.1));color:var(--secondary-text-color)}
@@ -384,6 +411,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
     if (has("dsave")) { this._saveSettings(); return; }
     if (has("ddetect")) { this._detect(); return; }
+    if (has("dcheck")) { this._check(); return; }
     if (has("tabF")) { this._tab("F"); return; }
     if (has("tabB")) { this._tab("B"); return; }
     if (has("padd")) { this._fc.planes.push({ name: `${this._t.fc.name} ${this._fc.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 }); this._fcDirty = true; this._renderPlanes(); return; }
@@ -562,7 +590,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div>
 <div class="tabs"><button class="tab" id="tabF">${t.tabF}</button><button class="tab" id="tabB">${t.tabB}</button></div>
 <div id="paneF"></div>
-<div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>${html}</div>
+<div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>
+<div class="chkbox"><b>${t.chk.title}</b><div class="m" style="margin:4px 0 6px">${this._entry.battery?.can_check ? t.chk.text : t.chk.manual}</div>${this._entry.battery?.can_check ? `<button class="btn" id="dcheck">${t.chk.run}</button>` : ""}<div class="m" id="chkres"></div></div>${html}</div>
 <div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
     this._renderFields();
     this._renderForecast();
@@ -642,6 +671,21 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   _planeTotal() {
     const tot = (this._fc.planes || []).reduce((a, p) => a + (+p.kwp || 0), 0);
     const el = this.shadowRoot.getElementById("ptot"); if (el) el.textContent = `${this._t.fc.total}: ${fmtN(tot, 2)} kWp`;
+  }
+
+  async _check() {
+    const t = this._t.chk, out = this.shadowRoot.getElementById("chkres"), btn = this.shadowRoot.getElementById("dcheck");
+    if (!out || !confirm(t.confirm)) return;
+    btn.disabled = true; out.textContent = t.running;
+    try {
+      const r = await this._hass.callWS({ type: "solar_forecast_free/check_signs", entry_id: this._entry.entry_id });
+      const line = (name, raw, status) => `${name}: ${raw === null || raw === undefined ? "–" : (raw < 0 ? "−" : "+") + fmtW(raw)} · ${status === "ok" ? t.ok : status === "inverted" ? t.inverted : t.unclear}`;
+      if (r.grid_export_invert !== null) this._form.grid_export_invert = r.grid_export_invert;
+      if (r.battery_power_invert !== null) this._form.battery_power_invert = r.battery_power_invert;
+      out.innerHTML = [line(t.grid, r.step1.grid, r.grid_status), line(t.bat, r.step2.battery, r.battery_status), `${t.pv}: ${fmtW(r.step1.pv)}`].map(esc).join("<br>") + `<br><b>${esc(t.done)}</b>`;
+      this._renderFields();
+    } catch (e) { out.textContent = String(e.message || e); }
+    btn.disabled = false;
   }
 
   async _detect() {

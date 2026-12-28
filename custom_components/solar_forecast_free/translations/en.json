@@ -69,7 +69,9 @@
           "extra_load_entities": "Other big loads (optional)",
           "backup_soc_entity": "Backup reserve (optional)",
           "min_soc_entity": "Minimum discharge (optional)",
-          "max_soc_entity": "Maximum charge (optional)"
+          "max_soc_entity": "Maximum charge (optional)",
+          "discharge_limit_entity": "Discharge limit (for the sign check)",
+          "pv_limit_entity": "Production limit (for the sign check)"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -86,7 +88,9 @@
           "extra_load_entities": "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car.",
           "backup_soc_entity": "Inverter setting in %, e.g. Huawei Backup power SOC. The battery is not counted below it.",
           "min_soc_entity": "Inverter setting in %, e.g. Huawei End-of-discharge SOC.",
-          "max_soc_entity": "Inverter setting in %, e.g. Huawei End-of-charge SOC. The battery counts as full here."
+          "max_soc_entity": "Inverter setting in %, e.g. Huawei End-of-charge SOC. The battery counts as full here.",
+          "discharge_limit_entity": "The number with the maximum discharging power, e.g. Huawei Maximum discharging power.",
+          "pv_limit_entity": "The number with the inverter output power limit, e.g. Huawei Power derating."
         }
       },
       "forecast": {

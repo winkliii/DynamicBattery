@@ -110,6 +110,8 @@ CONF_EXTRA_LOADS: Final = "extra_load_entities"
 CONF_BACKUP_SOC_ENTITY: Final = "backup_soc_entity"
 CONF_MIN_SOC_ENTITY: Final = "min_soc_entity"
 CONF_MAX_SOC_ENTITY: Final = "max_soc_entity"
+CONF_DISCHARGE_LIMIT_ENTITY: Final = "discharge_limit_entity"
+CONF_PV_LIMIT_ENTITY: Final = "pv_limit_entity"
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
@@ -148,6 +150,8 @@ BATTERY_KEYS: Final = (
     CONF_BACKUP_SOC_ENTITY,
     CONF_MIN_SOC_ENTITY,
     CONF_MAX_SOC_ENTITY,
+    CONF_DISCHARGE_LIMIT_ENTITY,
+    CONF_PV_LIMIT_ENTITY,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

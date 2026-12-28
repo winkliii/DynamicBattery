@@ -19,11 +19,13 @@ from .const import (
     CONF_BAT_POWER_INVERT,
     CONF_BAT_SOC_ENTITY,
     CONF_CAR_ENTITY,
+    CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXTRA_LOADS,
     CONF_MAX_SOC_ENTITY,
     CONF_MIN_SOC_ENTITY,
+    CONF_PV_LIMIT_ENTITY,
     DOMAIN,
 )
 
@@ -134,6 +136,28 @@ def _limit(cands: list[_Candidate]) -> tuple[_Candidate, str] | None:
             s -= 8
         scored.append((s, c, ", ".join(why)))
     return _best(scored, 3)
+
+
+def _number_power(
+    cands: list[_Candidate],
+    inv: str | None,
+    words: tuple[str, ...],
+    bad: tuple[str, ...],
+    label: str,
+) -> tuple[_Candidate, str] | None:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+            continue
+        if not _has(c, *words):
+            continue
+        s, why = _bonus(c, inv)
+        s += 4
+        why.insert(0, label)
+        if _has(c, *bad):
+            s -= 8
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 4)
 
 
 def _soc(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str] | None:
@@ -400,6 +424,45 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
     for key, res in (
         (CONF_BAT_SOC_ENTITY, _soc(cands, inv)),
         (CONF_BAT_POWER_ENTITY, _battery_power(cands, inv)),
+    ):
+        if res:
+            found[key] = res[0].entity_id
+            why[key] = res[1]
+    for key, res in (
+        (
+            CONF_DISCHARGE_LIMIT_ENTITY,
+            _number_power(
+                cands,
+                inv,
+                (
+                    "maximum_discharging_power",
+                    "max_discharging_power",
+                    "max_discharge_power",
+                    "discharge_power_limit",
+                    "discharge_limit",
+                ),
+                ("grid", "charger", "ev_", "car"),
+                "maximum discharging power",
+            ),
+        ),
+        (
+            CONF_PV_LIMIT_ENTITY,
+            _number_power(
+                cands,
+                inv,
+                (
+                    "power_derating",
+                    "active_power_control",
+                    "active_power_limit",
+                    "output_power_limit",
+                    "max_output_power",
+                    "pv_power_limit",
+                    "inverter_power_limit",
+                ),
+                ("batter", "charg", "feed", "grid", "export"),
+                "inverter output limit",
+            ),
+        ),
     ):
         if res:
             found[key] = res[0].entity_id

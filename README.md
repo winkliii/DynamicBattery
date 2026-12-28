@@ -186,6 +186,28 @@ Then turn on **switch "Battery optimisation"** (it starts off).
 > the integration is unloaded while it is on, the limit is put back to the
 > maximum. While it is off, the integration does not touch the inverter.
 
+### Sign check at installation (do it once)
+
+Power sensors do not all use the same sign, and a wrong sign makes the
+optimisation wrong. In ⚙ Settings → 🔋 Battery → **🧪 Sign check** →
+**Run the check (~2 min)**:
+
+1. battery charge and discharge limits = 0, inverter production = 0 → the house
+   takes everything from the grid: the grid sensor must show **import**;
+2. discharge back on, production and charge still 0 → the battery covers the
+   house: the battery sensor must show **discharging**.
+
+The original values are always put back. The result ticks the *invert*
+boxes; press Save. It needs the discharge-limit and production-limit `number`
+entities (Huawei: *Maximum discharging power*, *Power derating*; detected
+automatically). Without them, do the same by hand (or at night) as explained
+on the page.
+
+On top of that the integration keeps checking: with no production (or the
+sun down) and the battery not discharging, export is impossible — if the grid
+sensor shows export for 3 minutes, its sign is flipped and you get a
+notification.
+
 ### Should I turn it on? — the recommendation
 
 The integration simulates today (from now) and the next days, with the
