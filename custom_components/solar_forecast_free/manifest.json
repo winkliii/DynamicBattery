@@ -2,12 +2,12 @@
   "domain": "solar_forecast_free",
   "name": "Solar Forecast Free",
   "after_dependencies": ["recorder"],
-  "codeowners": [],
+  "codeowners": ["@DinamicBattery"],
   "config_flow": true,
-  "documentation": "https://github.com/OWNER/ha-solar-forecast-free",
+  "documentation": "https://github.com/DinamicBattery/ha-solar-forecast-free",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/OWNER/ha-solar-forecast-free/issues",
+  "issue_tracker": "https://github.com/DinamicBattery/ha-solar-forecast-free/issues",
   "requirements": [],
   "version": "0.1.0"
 }
