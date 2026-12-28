@@ -1,4 +1,4 @@
-"""Solar Forecast Free: PV forecast from free Open-Meteo data."""
+"""Dynamic Battery: PV forecast from free Open-Meteo data."""
 
 from __future__ import annotations
 

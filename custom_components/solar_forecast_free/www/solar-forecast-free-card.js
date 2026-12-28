@@ -1,4 +1,4 @@
-// Solar Forecast Free: battery optimisation card + sidebar page.
+// Dynamic Battery: battery optimisation card + sidebar page.
 // The entities come from the integration (websocket solar_forecast_free/info),
 // so nothing is hard-coded; the ⚙ button changes them.
 const SFF_VERSION = "0.2.0";
@@ -25,7 +25,7 @@ const TXT = {
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine", price: "Preț energie", priceD: "tarif injecție",
     lastSet: "Ultima schimbare a limitei", never: "niciodată", notConfigured: "Optimizarea bateriei nu e configurată încă. Apasă ⚙ Setări și alege entitățile invertorului și ale bateriei.",
     save: "Salvează", cancel: "Renunță", saving: "Se salvează…", saved: "Salvat. Integrarea se reîncarcă.", adminOnly: "Doar un administrator poate schimba setările.",
-    noForecast: "Nu găsesc integrarea Solar Forecast Free.",
+    noForecast: "Nu găsesc integrarea Dynamic Battery.",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
     f: {
@@ -68,7 +68,7 @@ const TXT = {
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast", price: "Energy price", priceD: "export tariff",
     lastSet: "Last limit change", never: "never", notConfigured: "Battery optimisation is not configured yet. Press ⚙ Settings and choose the inverter and battery entities.",
     save: "Save", cancel: "Cancel", saving: "Saving…", saved: "Saved. The integration reloads.", adminOnly: "Only an administrator can change the settings.",
-    noForecast: "Solar Forecast Free integration not found.",
+    noForecast: "Dynamic Battery integration not found.",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
     f: {
@@ -451,7 +451,7 @@ class SolarForecastFreePanel extends HTMLElement {
     this._card = document.createElement("solar-forecast-free-card");
     this._card.setConfig({ entry_id: this._panel?.config?.entry_id });
     root.querySelector(".body").appendChild(this._card);
-    root.getElementById("tt").textContent = this._panel?.title || "Solar Forecast Free";
+    root.getElementById("tt").textContent = this._panel?.title || "Dynamic Battery";
   }
 }
 
@@ -459,6 +459,6 @@ if (!customElements.get("solar-forecast-free-card")) customElements.define("sola
 if (!customElements.get("solar-forecast-free-panel")) customElements.define("solar-forecast-free-panel", SolarForecastFreePanel);
 window.customCards = window.customCards || [];
 if (!window.customCards.find((c) => c.type === "solar-forecast-free-card")) {
-  window.customCards.push({ type: "solar-forecast-free-card", name: "Solar Forecast Free – battery optimisation", description: "Forecast + battery charge optimisation" });
+  window.customCards.push({ type: "solar-forecast-free-card", name: "Dynamic Battery – battery optimisation", description: "Forecast + battery charge optimisation" });
 }
 console.info(`%c SOLAR-FORECAST-FREE %c ${SFF_VERSION} `, "background:#1D9E75;color:#fff", "");

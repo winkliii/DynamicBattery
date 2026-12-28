@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Solar Forecast Free",
+        "title": "Dynamic Battery",
         "description": "Prognoză PV gratuită din datele meteo Open-Meteo (fără cont, fără cheie API). Alege locația, limita invertorului și primul plan de panouri; celelalte planuri le adaugi apoi din pagina integrării. API-ul gratuit Open-Meteo e doar pentru uz necomercial.",
         "data": {
           "title": "Nume",

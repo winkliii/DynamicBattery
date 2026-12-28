@@ -1,4 +1,4 @@
-"""Constants for the Solar Forecast Free integration."""
+"""Constants for the Dynamic Battery integration."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Final
 
 DOMAIN: Final = "solar_forecast_free"
-NAME: Final = "Solar Forecast Free"
+NAME: Final = "Dynamic Battery"
 ATTRIBUTION: Final = "Weather data by Open-Meteo.com (CC BY 4.0)"
 
 SUBENTRY_TYPE_PLANE: Final = "plane"

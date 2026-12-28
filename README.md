@@ -1,4 +1,6 @@
-# Solar Forecast Free
+# Dynamic Battery
+
+*Solar forecast + dynamic battery charging for Home Assistant (formerly Solar Forecast Free).*
 
 [Română](README.ro.md)
 
@@ -36,10 +38,10 @@ PV model runs locally inside Home Assistant.
 ## Installation (HACS)
 
 1. In HACS, open **⋮ → Custom repositories**, add
-   `https://github.com/winkliii/DinamicBattery` with the type
+   `https://github.com/winkliii/DynamicBattery` with the type
    **Integration**, then click **Download**.
 2. Restart Home Assistant.
-3. Go to **Settings → Devices & services → Add integration → Solar Forecast Free**.
+3. Go to **Settings → Devices & services → Add integration → Dynamic Battery**.
 
 Manual installation: copy `custom_components/solar_forecast_free` into
 `config/custom_components/` and restart.
@@ -95,9 +97,9 @@ Only the entity ids change. For example:
 # before
 {{ states('sensor.solcast_pv_forecast_forecast_today') }}
 {{ state_attr('sensor.solcast_pv_forecast_forecast_remaining_today', 'estimate10') }}
-# after (default device name "Solar Forecast Free")
-{{ states('sensor.solar_forecast_free_forecast_today') }}
-{{ state_attr('sensor.solar_forecast_free_forecast_remaining_today', 'estimate10') }}
+# after (default device name "Dynamic Battery")
+{{ states('sensor.dynamic_battery_forecast_today') }}
+{{ state_attr('sensor.dynamic_battery_forecast_remaining_today', 'estimate10') }}
 ```
 
 You can run both integrations side by side and compare them before you switch.
@@ -152,7 +154,7 @@ a **`number` entity for the maximum battery charging power** in Home Assistant
 
 ### Setup
 
-**Settings → Devices & services → Solar Forecast Free → Configure → Battery
+**Settings → Devices & services → Dynamic Battery → Configure → Battery
 charge optimisation** (or the **⚙ Settings** button on the page) and choose:
 
 | Field | What to choose |

@@ -1,4 +1,6 @@
-# Solar Forecast Free
+# Dynamic Battery
+
+*Prognoză solară + încărcare dinamică a bateriei pentru Home Assistant (fostă Solar Forecast Free).*
 
 [English](README.md)
 
@@ -39,10 +41,10 @@ Home Assistant.
 ## Instalare (HACS)
 
 1. În HACS: **⋮ → Custom repositories**. Adaugă
-   `https://github.com/winkliii/DinamicBattery`, alege tipul
+   `https://github.com/winkliii/DynamicBattery`, alege tipul
    **Integration**, apoi apasă **Download**.
 2. Repornește Home Assistant.
-3. Mergi la **Setări → Dispozitive și servicii → Adaugă integrare → Solar Forecast Free**.
+3. Mergi la **Setări → Dispozitive și servicii → Adaugă integrare → Dynamic Battery**.
 
 Instalare manuală: copiază `custom_components/solar_forecast_free` în
 `config/custom_components/` și repornește.
@@ -97,9 +99,9 @@ Se schimbă doar entitățile. De exemplu:
 # înainte
 {{ states('sensor.solcast_pv_forecast_forecast_today') }}
 {{ state_attr('sensor.solcast_pv_forecast_forecast_remaining_today', 'estimate10') }}
-# după (numele implicit al dispozitivului: „Solar Forecast Free”)
-{{ states('sensor.solar_forecast_free_forecast_today') }}
-{{ state_attr('sensor.solar_forecast_free_forecast_remaining_today', 'estimate10') }}
+# după (numele implicit al dispozitivului: „Dynamic Battery”)
+{{ states('sensor.dynamic_battery_forecast_today') }}
+{{ state_attr('sensor.dynamic_battery_forecast_remaining_today', 'estimate10') }}
 ```
 
 Poți ține ambele integrări pornite o vreme, ca să le compari înainte să treci
@@ -155,7 +157,7 @@ bateriei** (W sau kW; minimul și maximul se citesc din entitate).
 
 ### Configurare
 
-**Setări → Dispozitive și servicii → Solar Forecast Free → Configurează →
+**Setări → Dispozitive și servicii → Dynamic Battery → Configurează →
 Optimizarea încărcării bateriei** (sau butonul **⚙ Setări** de pe pagină) și
 alegi:
 

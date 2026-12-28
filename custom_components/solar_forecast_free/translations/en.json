@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Solar Forecast Free",
+        "title": "Dynamic Battery",
         "description": "Free PV forecast from Open-Meteo weather data (no account, no API key). Set the location, the inverter limit and the first plane of panels; add more planes later from the integration page. Open-Meteo's free API is for non-commercial use only.",
         "data": {
           "title": "Name",
