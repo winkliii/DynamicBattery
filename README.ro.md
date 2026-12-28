@@ -24,6 +24,10 @@ Home Assistant.
   automatizările făcute pentru Solcast merg mai departe după ce schimbi
   entitățile.
 * **Prognoza solară în panoul Energie** (Energy dashboard).
+* **Alegi prognoza folosită de baterie**: cea integrată (cu P10) sau altă prognoză
+  solară deja instalată în Home Assistant — Solcast (cu P10-ul ei), Forecast.Solar
+  sau Open-Meteo Solar Forecast. Se găsesc singure (⚙ Setări → ☀ Prognoză); mai
+  multe intrări ale aceleiași integrări se adună.
 * **Model fizic**: poziția soarelui, transpunerea Hay-Davies pe fiecare plan,
   pierderile la unghi (Martin & Ruiz), temperatura celulei (Faiman) cu
   coeficientul panourilor tale, pierderile sistemului și tăierea (clipping) la

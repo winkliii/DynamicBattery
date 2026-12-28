@@ -22,6 +22,10 @@ PV model runs locally inside Home Assistant.
   `estimate90`, `detailedForecast` every 30 minutes, `detailedHourly`), so
   automations written for Solcast keep working once you change the entity ids.
 * **Energy dashboard** solar forecast.
+* **Pick the forecast the battery uses**: the built-in one (with P10), or another
+  solar forecast already installed in Home Assistant — Solcast (uses its P10),
+  Forecast.Solar or Open-Meteo Solar Forecast. They are found automatically
+  (⚙ Settings → ☀ Forecast); several entries of the same integration are added up.
 * **A physical model**: sun position, Hay-Davies transposition for every plane,
   incidence-angle losses (Martin & Ruiz), cell temperature (Faiman) with your
   panels' temperature coefficient, system losses, and clipping at the inverter /
