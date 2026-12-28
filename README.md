@@ -217,8 +217,8 @@ consumption (+150 W, in 100 W steps, every 30 s), so the battery feeds the
 house and the car charges from the grid — e.g. night charging on a cheap
 tariff. When the car stops, the original discharge limit is put back (also on
 switch-off, restart or removal). Needs the discharge limit `number` and the
-car meter; the house meter is optional (⚙ Settings → *House consumption
-meter*), otherwise house = load − car.
+car meter; tick *I have a separate meter for the house in the panel* and choose
+it (⚙ Settings) if you have one, otherwise house = total load − car.
 
 ### Should I turn it on? — the recommendation
 

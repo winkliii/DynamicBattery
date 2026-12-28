@@ -61,7 +61,7 @@
           "battery_interval_s": "Check interval",
           "show_panel": "Show the page in the sidebar",
           "pv_power_entity": "PV power (for the gain)",
-          "house_load_entity": "House consumption meter (optional)",
+          "house_load_entity": "House load power (for the gain)",
           "export_limit_kw": "Grid export limit (for the gain)",
           "price_entity": "Export price entity (for the gain)",
           "price": "Export price per kWh (for the gain)",
@@ -71,7 +71,9 @@
           "min_soc_entity": "Minimum discharge (optional)",
           "max_soc_entity": "Maximum charge (optional)",
           "discharge_limit_entity": "Discharge limit (for the sign check)",
-          "pv_limit_entity": "Production limit (for the sign check)"
+          "pv_limit_entity": "Production limit (for the sign check)",
+          "house_meter_separate": "I have a separate meter for the house in the panel",
+          "house_meter_entity": "House meter"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -91,7 +93,8 @@
           "max_soc_entity": "Inverter setting in %, e.g. Huawei End-of-charge SOC. The battery counts as full here.",
           "discharge_limit_entity": "The number with the maximum discharging power, e.g. Huawei Maximum discharging power.",
           "pv_limit_entity": "The number with the inverter output power limit, e.g. Huawei Power derating.",
-          "house_load_entity": "Power of the house alone, without the car charger. When missing: house load minus the car."
+          "house_meter_separate": "Tick if a meter in the panel measures only the house, without the car charger. Unticked: house = total consumption minus the car.",
+          "house_meter_entity": "Power measured on the house alone (without the car). Used by \"Battery covers only the house\"."
         }
       },
       "forecast": {

@@ -92,7 +92,8 @@ const TXT = {
       min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
       discharge_limit_entity: ["Limita de descărcare (pentru verificare)", "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power."],
-      house_load_entity: ["Contor consum casă (opțional)", "Puterea doar a casei, fără stația mașinii. Folosit de „Bateria acoperă doar consumul casei”; lipsă = consumul total minus mașina."],
+      house_meter_separate: ["Am contor separat pentru consumul casei în tablou", "Bifează dacă ai în tablou un contor doar pentru casă, separat de stația mașinii. Nebifat: consumul casei = consumul total minus mașina."],
+      house_meter_entity: ["Contorul casei", "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”."],
       pv_limit_entity: ["Limita de producție (pentru verificare)", "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating."],
       extra_load_entities: ["Alți consumatori mari (opțional)", "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."],
       pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
@@ -194,7 +195,8 @@ const TXT = {
       min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
       discharge_limit_entity: ["Discharge limit (for the check)", "The number with the maximum discharging power, e.g. Huawei Maximum discharging power."],
-      house_load_entity: ["House consumption meter (optional)", "Power of the house alone, without the car charger. Used by \"Battery covers only the house\"; missing = house load minus the car."],
+      house_meter_separate: ["I have a separate meter for the house in the panel", "Tick if a meter in the panel measures only the house, without the car charger. Unticked: house = total consumption minus the car."],
+      house_meter_entity: ["House meter", "Power measured on the house alone (without the car). Used by \"Battery covers only the house\"."],
       pv_limit_entity: ["Production limit (for the check)", "The number with the inverter power limit, e.g. Huawei Power derating."],
       extra_load_entities: ["Other big loads (optional)", "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."],
       pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
@@ -224,7 +226,8 @@ const FIELDS = [
   ["ent", "max_soc_entity", { entity: { domain: ["number", "sensor", "input_number"] } }],
   ["ent", "discharge_limit_entity", { entity: { domain: "number" } }],
   ["ent", "pv_limit_entity", { entity: { domain: "number" } }],
-  ["ent", "house_load_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["ent", "house_meter_separate", { boolean: {} }],
+  ["ent", "house_meter_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "extra_load_entities", { entity: { domain: "sensor", device_class: "power", multiple: true } }],
   ["par", "max_charge_w", { number: { min: 0, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }, ""],
   ["par", "capacity_kwh", { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } }, 20],
@@ -730,6 +733,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       const host = inner.querySelector(`[data-f="${key}"]`);
       if (!host) return;
       host.innerHTML = "";
+      if (key === "house_meter_entity") host.style.display = this._form.house_meter_separate ? "" : "none";
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
@@ -737,7 +741,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         el.hass = this._hass; el.selector = selector; el.label = label; el.helper = help;
         el.value = this._form[key] === "" ? undefined : this._form[key];
         el.required = false;
-        el.addEventListener("value-changed", (e) => { this._form[key] = e.detail.value ?? ""; });
+        el.addEventListener("value-changed", (e) => { this._form[key] = e.detail.value ?? ""; if (key === "house_meter_separate") this._renderFields(); });
         host.appendChild(el);
       } else {
         const isBool = !!selector.boolean, isNum = !!selector.number;

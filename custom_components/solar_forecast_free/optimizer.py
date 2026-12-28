@@ -49,6 +49,7 @@ from .const import (
     CONF_EXTRA_LOADS,
     CONF_HOUSE_ENTITY,
     CONF_HOUSE_KW,
+    CONF_HOUSE_SEPARATE,
     CONF_INVERTER_KW,
     CONF_LOAD_ENTITY,
     CONF_MAX_AC_KW,
@@ -298,10 +299,14 @@ class BatteryOptimizer:
         await self.async_house_tick()
 
     def house_w(self) -> float | None:
-        """House consumption without the car: the house meter, else load minus car."""
+        """House consumption without the car.
+
+        With a separate meter for the house in the panel (ticked), that meter;
+        otherwise the total consumption minus the car.
+        """
         st = self.hass.states.get
         c = self.cfg
-        if c.get(CONF_HOUSE_ENTITY):
+        if c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY):
             return power_w(st(c[CONF_HOUSE_ENTITY]))
         load = power_w(st(c.get(CONF_LOAD_ENTITY) or ""))
         if load is None:

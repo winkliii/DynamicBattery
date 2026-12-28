@@ -222,8 +222,9 @@ consumul casei (+150 W, în pași de 100 W, la 30 s), deci bateria dă casei, ia
 mașina se încarcă din rețea — de ex. noaptea, pe tarif ieftin. Când mașina se
 oprește, limita de descărcare revine la cea dinainte (și la oprire, repornire
 sau dezinstalare). Are nevoie de `number`-ul cu limita de descărcare și de
-contorul mașinii; contorul casei e opțional (⚙ Setări → *Contor consum casă*),
-altfel casa = consum total − mașina.
+contorul mașinii; dacă ai în tablou contor separat pentru casă, bifezi *Am contor separat
+pentru consumul casei în tablou* și îl alegi (⚙ Setări), altfel casa =
+consum total − mașina.
 
 ### O pornesc? — recomandarea
 
