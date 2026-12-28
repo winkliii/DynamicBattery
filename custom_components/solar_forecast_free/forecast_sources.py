@@ -40,13 +40,23 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 
+ENERGY_UNITS = ("wh", "kwh", "mwh")
+
+
 def _entities(hass: HomeAssistant, platform: str, key: str) -> list[str]:
+    """Energy sensors of the integration whose id ends with the key (peak power etc. left out)."""
     pattern = re.compile(rf"^sensor\.(?:.*_)?{re.escape(key)}(?:_\d+)?$")
-    return sorted(
-        e.entity_id
-        for e in er.async_get(hass).entities.values()
-        if e.platform == platform and e.disabled_by is None and pattern.match(e.entity_id)
-    )
+    out = []
+    for e in er.async_get(hass).entities.values():
+        if e.platform != platform or e.disabled_by is not None or not pattern.match(e.entity_id):
+            continue
+        state = hass.states.get(e.entity_id)
+        unit = str(
+            (state.attributes.get("unit_of_measurement") if state else e.unit_of_measurement) or ""
+        ).lower()
+        if unit in ENERGY_UNITS:
+            out.append(e.entity_id)
+    return sorted(out)
 
 
 def _kwh(hass: HomeAssistant, entity_id: str, attr: str | None = None) -> float | None:

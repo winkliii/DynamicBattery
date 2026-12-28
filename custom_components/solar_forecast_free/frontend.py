@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -372,8 +372,7 @@ def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
     """The built-in forecast plus the forecast integrations found in Home Assistant."""
     from . import forecast_sources  # noqa: PLC0415
 
-    data = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
-    data = getattr(data, "data", None)
+    data = getattr(getattr(entry, "runtime_data", None), "data", None)
     today = None
     try:
         from datetime import timedelta  # noqa: PLC0415

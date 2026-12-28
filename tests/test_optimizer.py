@@ -582,3 +582,22 @@ async def test_forecast_from_other_integration(hass: HomeAssistant, mock_api, ca
     assert keys == ["solcast_solar", "forecast_solar"]
     entry = await _setup(hass, forecast_source="solcast_solar")
     assert entry.runtime_data.optimizer._forecast() == (30.0, 11.0)  # noqa: SLF001
+
+
+async def test_forecast_source_skips_peak_power(hass: HomeAssistant) -> None:
+    """Solcast's 'peak forecast today' (W) must not be added to the energy."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.solar_forecast_free import forecast_sources
+
+    reg = er.async_get(hass)
+    for uid, eid, val, unit in (
+        ("t", "solcast_pv_forecast_forecast_today", "8.7", "kWh"),
+        ("p", "solcast_pv_forecast_peak_forecast_today", "1757", "W"),
+        ("r", "solcast_pv_forecast_forecast_remaining_today", "8.7", "kWh"),
+    ):
+        reg.async_get_or_create("sensor", "solcast_solar", uid, suggested_object_id=eid)
+        hass.states.async_set(
+            f"sensor.{eid}", val, {"unit_of_measurement": unit, "estimate10": 2.7}
+        )
+    assert forecast_sources.read(hass, "solcast_solar") == (8.7, 2.7, True)
