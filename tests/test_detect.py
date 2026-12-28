@@ -126,3 +126,22 @@ async def test_nothing_to_find(hass: HomeAssistant) -> None:
     _add(hass, {"sensor.phone_battery_level": ("sensor", "battery", "%")}, "mobile_app", None)
     res = detect_entities(hass)
     assert res["found"] == {}
+
+
+async def test_export_sign_checked_at_night(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _add(hass, HUAWEI, "huawei_solar", entry.entry_id)
+    hass.states.async_set("sun.sun", "below_horizon", {"elevation": -20})
+    hass.states.async_set(
+        "sensor.batteries_charge_discharge_power",
+        "8",
+        {"unit_of_measurement": "W", "device_class": "power"},
+    )
+    hass.states.async_set(
+        "sensor.emma_feed_in_power", "637", {"unit_of_measurement": "W", "device_class": "power"}
+    )
+    res = detect_entities(hass)
+    assert res["found"]["grid_export_entity"] == "sensor.emma_feed_in_power"
+    assert res["found"]["grid_export_invert"] is True
+    assert "sign checked" in res["why"]["grid_export_entity"]

@@ -386,3 +386,38 @@ async def test_websocket_forecast_settings(
         }
     )
     assert not (await client.receive_json())["success"]
+
+
+async def test_export_sign_is_corrected(
+    hass: HomeAssistant, mock_api, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    """Export with no production and no battery discharge is really import."""
+    entry = await _setup(hass)
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.battery_power", "8", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.feed_in", "637", {"unit_of_measurement": "W"})
+    for _ in range(7):
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert entry.options["grid_export_invert"] is True
+    from homeassistant.components import persistent_notification as pn
+
+    assert (
+        f"solar_forecast_free_{entry.entry_id}_export_sign"
+        in pn._async_get_or_create_notifications(hass)
+    )  # noqa: SLF001
+
+
+async def test_export_sign_kept_when_plausible(
+    hass: HomeAssistant, mock_api, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass)
+    hass.states.async_set("sensor.pv", "0", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.battery_power", "0", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.feed_in", "-637", {"unit_of_measurement": "W"})  # importing
+    for _ in range(7):
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert not entry.options.get("grid_export_invert")

@@ -76,6 +76,10 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 GAIN_TICK = timedelta(seconds=30)
+SIGN_PV_W = 50.0  # below this there is no production
+SIGN_BAT_W = 50.0  # discharging more than this could feed the grid
+SIGN_EXPORT_W = 150.0  # export reading that cannot be noise
+SIGN_SAMPLES = 6  # consecutive 30 s checks (3 minutes) before the sign is flipped
 REC_DAYS = 7
 DEFAULT_START_SOC = 20.0
 POWER_UNITS = {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0}
@@ -128,6 +132,7 @@ class BatteryOptimizer:
         self._month = ""
         self._gain_at: datetime | None = None
         self.recommendation: dict[str, Any] = {"state": REC_UNKNOWN, "days": []}
+        self._sign_bad = 0
         self._notified_day = ""
         self._listeners: list[Callable[[], None]] = []
         self._unsub: list[CALLBACK_TYPE] = []
@@ -610,6 +615,71 @@ class BatteryOptimizer:
 
     async def _gain_timer(self, now: datetime) -> None:
         self.update_gain(now)
+        await self._check_export_sign()
+
+    def export_impossible(self) -> bool | None:
+        """True when the export sensor shows export that cannot exist.
+
+        With no PV production (or the sun below the horizon) and the battery not
+        discharging nothing can be sent to the grid; a positive reading means
+        the sensor's sign is the other way round. None = cannot tell now.
+        """
+        st = self.hass.states.get
+        c = self.cfg
+        export = power_w(st(c.get(CONF_EXPORT_ENTITY) or ""), bool(c.get(CONF_EXPORT_INVERT)))
+        battery = power_w(
+            st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT))
+        )
+        if export is None or battery is None:
+            return None
+        pv = power_w(st(c.get(CONF_PV_POWER_ENTITY) or "")) if c.get(CONF_PV_POWER_ENTITY) else None
+        sun = st("sun.sun")
+        no_pv = (pv is not None and pv < SIGN_PV_W) or (
+            pv is None and sun is not None and (sun.attributes.get("elevation") or 0) < -3
+        )
+        if not no_pv or battery < -SIGN_BAT_W:
+            return None
+        if export > SIGN_EXPORT_W:
+            return True
+        if export < -SIGN_EXPORT_W:
+            return False
+        return None
+
+    async def _check_export_sign(self) -> None:
+        verdict = self.export_impossible()
+        if verdict is None:
+            return
+        if not verdict:
+            self._sign_bad = 0
+            return
+        self._sign_bad += 1
+        if self._sign_bad < SIGN_SAMPLES:
+            return
+        self._sign_bad = 0
+        entry = self.coordinator.config_entry
+        invert = not bool(self.cfg.get(CONF_EXPORT_INVERT))
+        _LOGGER.warning(
+            "%s shows export with no production and no battery discharge: inverting its sign",
+            self.cfg.get(CONF_EXPORT_ENTITY),
+        )
+        ro = (self.hass.config.language or "en").startswith("ro")
+        persistent_notification.async_create(
+            self.hass,
+            (
+                f"`{self.cfg.get(CONF_EXPORT_ENTITY)}` arăta injecție în rețea fără producție și fără "
+                "descărcarea bateriei, ceea ce nu se poate. Semnul senzorului e invers, așa că am pus "
+                "bifa „Inversează semnul” la injecție. O poți schimba din ⚙ Setări."
+                if ro
+                else f"`{self.cfg.get(CONF_EXPORT_ENTITY)}` showed export with no production and no "
+                "battery discharge, which is impossible. Its sign is the other way round, so "
+                '"Invert grid sign" was ticked. You can change it in ⚙ Settings.'
+            ),
+            title="Dynamic Battery",
+            notification_id=f"{DOMAIN}_{self.entry_id}_export_sign",
+        )
+        self.hass.config_entries.async_update_entry(
+            entry, options={**entry.options, CONF_EXPORT_INVERT: invert}
+        )
 
     @callback
     def update_gain(self, now: datetime | None = None) -> None:

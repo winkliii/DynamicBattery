@@ -357,6 +357,36 @@ def _extras(cands: list[_Candidate], skip: set[str]) -> list[tuple[_Candidate, s
     return out[:10]
 
 
+def _value_w(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    unit = str(state.attributes.get("unit_of_measurement") or "W").lower()
+    return value * {"kw": 1000.0, "mw": 1_000_000.0}.get(unit, 1.0)
+
+
+def _export_sign_now(
+    hass: HomeAssistant, export_id: str, battery_id: str | None, battery_invert: bool
+) -> bool | None:
+    """Invert flag for the export sensor, if the current readings prove it."""
+    sun = hass.states.get("sun.sun")
+    if sun is None or (sun.attributes.get("elevation") or 0) >= -3:
+        return None
+    export = _value_w(hass, export_id)
+    battery = _value_w(hass, battery_id)
+    if export is None or battery is None:
+        return None
+    if battery_invert:
+        battery = -battery
+    if battery < -50 or abs(export) < 150:
+        return None
+    return export > 0
+
+
 def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
     """Suggested battery settings: {key: entity_id}, the reasons and the signs."""
     cands = _candidates(hass)
@@ -396,6 +426,18 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         sign = SIGNS.get(exp[0].platform)
         found[CONF_EXPORT_INVERT] = False if exp[2] else bool(sign and sign["grid"])
         signs_known = signs_known and (exp[2] or sign is not None)
+        # Check against reality when possible: with no sun and the battery not
+        # discharging, a positive "export" is really import.
+        checked = _export_sign_now(
+            hass,
+            exp[0].entity_id,
+            found.get(CONF_BAT_POWER_ENTITY),
+            found.get(CONF_BAT_POWER_INVERT, False),
+        )
+        if checked is not None:
+            found[CONF_EXPORT_INVERT] = checked
+            why[CONF_EXPORT_ENTITY] += ", sign checked now (no production)"
+            signs_known = True
     skip = {v for v in found.values() if isinstance(v, str)}
     skip |= {c.entity_id for c, _ in cars}
     extras = _extras(cands, skip)
