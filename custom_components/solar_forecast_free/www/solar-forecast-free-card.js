@@ -77,6 +77,7 @@ const TXT = {
       ensemble_models: ["Modele meteo pentru P10 / P90", ""],
       update_minutes: ["Actualizare prognoză (minute)", "Minimum 15."],
       forecast_days: ["Zile de prognoză", "2–14."],
+      count: "Câte orientări ai:",
       planes: "Orientări (câmpuri de panouri)", name: "Nume", azimuth: "Orientare °", tilt: "Înclinare °", kwp: "kWp",
       azHelp: "Orientare: 0° nord, 90° est, 180° sud, 270° vest.", add: "＋ Adaugă orientare", total: "Total",
     },
@@ -180,6 +181,7 @@ const TXT = {
       ensemble_models: ["Weather models for P10 / P90", ""],
       update_minutes: ["Forecast update (minutes)", "At least 15."],
       forecast_days: ["Forecast days", "2–14."],
+      count: "How many orientations:",
       planes: "Orientations (panel planes)", name: "Name", azimuth: "Azimuth °", tilt: "Tilt °", kwp: "kWp",
       azHelp: "Azimuth: 0° north, 90° east, 180° south, 270° west.", add: "＋ Add orientation", total: "Total",
     },
@@ -261,7 +263,8 @@ async function sffLoadHaElements() {
   return !!customElements.get("ha-selector");
 }
 
-const CSS = `.chkbox{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--secondary-background-color)}
+const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:14px}
+.chkbox{border:1px solid var(--divider-color);border-radius:12px;padding:10px 12px;margin:10px 0;background:var(--secondary-background-color)}
 .tabs{display:flex;gap:6px;margin:6px 0 8px;border-bottom:1px solid var(--divider-color)}.tab{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent}.tab.on{color:var(--primary-color);border-bottom-color:var(--primary-color);font-weight:500}
 .pl{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 34px;gap:6px;margin:4px 0;align-items:center}.pl.ph{font-size:12px;color:var(--secondary-text-color)}.pl input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:14px}
 .seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:999px;overflow:hidden}.sg{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.sg.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
@@ -391,7 +394,7 @@ class SolarForecastFreeCard extends HTMLElement {
 <ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
-<ha-card><div class="hd" style="margin-bottom:4px"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span></div><div>
+<ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
 ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><span class="seg"><button class="sg" id="hsoY">${t.on1}</button><button class="sg" id="hsoN">${t.off1}</button></span></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
 <div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
     this._wireDialog();
@@ -433,6 +436,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("padd")) { this._fc.planes.push({ name: `${this._t.fc.name} ${this._fc.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 }); this._fcDirty = true; this._renderPlanes(); return; }
     const pdel = p.find((n) => n.dataset && n.dataset.pdel !== undefined);
     if (pdel) { this._fc.planes.splice(+pdel.dataset.pdel, 1); this._fcDirty = true; this._renderPlanes(); return; }
+    if (ev.target.closest && ev.target.closest("#setH")) { this._setOpen = !this._setOpen; localStorage.setItem("dynbat_set_open", this._setOpen ? "1" : "0"); this._update(); return; }
     if (has("hsoY") && this._E?.hso) { this._hass.callService("switch", "turn_on", { entity_id: this._E.hso }); return; }
     if (has("hsoN") && this._E?.hso) { this._hass.callService("switch", "turn_off", { entity_id: this._E.hso }); return; }
     if (has("thrA") && this._E?.thra) { this._hass.callService("switch", "turn_on", { entity_id: this._E.thra }); return; }
@@ -557,6 +561,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     ["sbk", "smn", "smx"].forEach((k) => { const el = $(k); if (el) { const v = this._pend[k] ?? this._v(k); el.textContent = isNaN(v) ? "–" : fmtN(v, 0) + " %"; } });
     const auto = this._s("thra")?.state === "on", pa = this._s("pfc")?.attributes || {};
     $("thrA").classList.toggle("on", auto); $("thrM").classList.toggle("on", !auto);
+    if (this._setOpen === undefined) this._setOpen = localStorage.getItem("dynbat_set_open") === "1";
+    if ($("setB")) {
+      $("setB").style.display = this._setOpen ? "" : "none";
+      $("setChev").setAttribute("icon", this._setOpen ? "mdi:chevron-up" : "mdi:chevron-down");
+      $("setSum").textContent = this._setOpen ? "" : [`${t.expThr} ${fmtW(pinj)}`, `${t.thrMode} ${fmtN(pfc, 0)} kWh${auto ? " (" + t.thrAuto.toLowerCase() + ")" : ""}`].join(" · ");
+    }
     if (this._E?.hso && $("hsoY")) {
       const hs = this._hass.states[this._E.hso], on = hs?.state === "on", act = hs?.attributes?.active, bi = this._entry?.battery || {};
       $("hsoY").classList.toggle("on", on); $("hsoN").classList.toggle("on", !on);
@@ -635,7 +645,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const t = this._t, T = t.fc, pane = this.shadowRoot.getElementById("paneF"), f = this._fc;
     if (!pane || !f.planes) { if (pane) pane.innerHTML = ""; return; }
     pane.innerHTML = `<h3>${T.location}</h3><div class="fld" data-fc="location"></div>
-<h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
+<h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div style="margin:8px 0;display:flex;align-items:center;gap:8px"><label for="pcount">${T.count}</label><select id="pcount" class="sel"></select></div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
 <h3>${t.sections.par}</h3>${["inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].map((k) => `<div class="fld" data-fc="${k}"></div>`).join("")}`;
     const SEL = {
       location: { location: { radius: false } },
@@ -688,6 +698,17 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       f.planes[i][k] = k === "name" ? inp.value : +inp.value; this._fcDirty = true; this._planeTotal();
     }));
     this.shadowRoot.getElementById("padd").disabled = f.planes.length >= (f.max_planes || 8);
+    const cnt = this.shadowRoot.getElementById("pcount");
+    if (cnt) {
+      const max = f.max_planes || 8;
+      cnt.innerHTML = Array.from({ length: max }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.planes.length ? "selected" : ""}>${i + 1}</option>`).join("");
+      cnt.onchange = () => {
+        const n = +cnt.value;
+        while (f.planes.length < n) f.planes.push({ name: `${this._t.fc.name} ${f.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 });
+        if (f.planes.length > n) f.planes.splice(n);
+        this._fcDirty = true; this._renderPlanes();
+      };
+    }
     this._planeTotal();
   }
 
