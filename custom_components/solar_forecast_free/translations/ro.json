@@ -35,6 +35,52 @@
     "step": {
       "init": {
         "title": "Setări",
+        "menu_options": {
+          "forecast": "Prognoză",
+          "battery": "Optimizarea încărcării bateriei"
+        }
+      },
+      "battery": {
+        "title": "Optimizarea încărcării bateriei",
+        "description": "Opțional. Alege entitatea number a invertorului cu puterea maximă de încărcare a bateriei și senzorii de mai jos; în zilele cu soare integrarea amână încărcarea, ca bateria să se umple cu surplusul de peste pragul de injecție, nu dimineața devreme. O pornești din comutatorul „Optimizare baterie”. Nu o rula împreună cu altă automatizare care schimbă aceeași limită.",
+        "data": {
+          "charge_limit_entity": "Limita de încărcare (entitate number)",
+          "battery_soc_entity": "Starea de încărcare a bateriei",
+          "battery_power_entity": "Puterea bateriei",
+          "battery_power_invert": "Inversează semnul puterii bateriei",
+          "grid_export_entity": "Puterea injectată în rețea",
+          "grid_export_invert": "Inversează semnul rețelei",
+          "car_charger_entity": "Puterea stației de încărcare auto (opțional)",
+          "max_charge_w": "Limita maximă de încărcare",
+          "capacity_kwh": "Capacitatea bateriei",
+          "house_kw": "Consumul mediu al casei",
+          "safety_factor": "Factor de siguranță",
+          "reserve_hours": "Ore de rezervă până la apus",
+          "min_step_w": "Pasul minim",
+          "car_threshold_w": "Prag încărcare mașină",
+          "battery_interval_s": "Interval de verificare",
+          "show_panel": "Arată pagina în bara laterală",
+          "pv_power_entity": "Puterea PV (pentru câștig)",
+          "house_load_entity": "Consumul casei (pentru câștig)",
+          "export_limit_kw": "Limita de injecție în rețea (pentru câștig)",
+          "price_entity": "Entitatea cu prețul energiei injectate (pentru câștig)",
+          "price": "Prețul energiei injectate pe kWh (pentru câștig)"
+        },
+        "data_description": {
+          "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
+          "battery_soc_entity": "Senzor în %.",
+          "battery_power_entity": "Pozitivă la încărcare (altfel bifează inversarea).",
+          "grid_export_entity": "Pozitivă când trimiți în rețea (altfel bifează inversarea).",
+          "car_charger_entity": "Puterea stației sau a contorului ei; peste pragul mașinii intră la consum.",
+          "max_charge_w": "Gol = maximul entității.",
+          "safety_factor": "Prognoza P10 rămasă trebuie să acopere de atâtea ori energia care lipsește bateriei.",
+          "reserve_hours": "Mai aproape de apus se încarcă la maxim.",
+          "min_step_w": "Limita se schimbă doar cu cel puțin atât (sau la 0 / maxim).",
+          "price": "Folosit dacă nu alegi o entitate."
+        }
+      },
+      "forecast": {
+        "title": "Setări",
         "description": "Schimbările se aplică imediat; planurile de panouri se modifică din pagina integrării.",
         "data": {
           "location": "Locație",
@@ -175,6 +221,64 @@
       },
       "calibration_factor": {
         "name": "Factor de calibrare"
+      },
+      "battery_target_limit": {
+        "name": "Limita țintă de încărcare"
+      },
+      "optimization_gain_power": {
+        "name": "Câștig optimizare putere"
+      },
+      "optimization_gain_energy": {
+        "name": "Câștig optimizare energie"
+      },
+      "optimization_gain_today": {
+        "name": "Câștig optimizare azi"
+      },
+      "optimization_gain_month": {
+        "name": "Câștig optimizare luna"
+      },
+      "optimization_gain_money_today": {
+        "name": "Câștig optimizare azi (bani)"
+      },
+      "optimization_gain_money_month": {
+        "name": "Câștig optimizare luna (bani)"
+      },
+      "optimization_gain_money_total": {
+        "name": "Câștig optimizare total (bani)"
+      },
+      "battery_optimization_status": {
+        "name": "Stare optimizare baterie",
+        "state": {
+          "off": "Oprită",
+          "night": "Noapte (încărcare la maxim)",
+          "delaying": "Amână încărcarea",
+          "charging_max": "Încarcă la maxim"
+        }
+      },
+      "battery_optimization_reason": {
+        "name": "Motiv optimizare baterie",
+        "state": {
+          "switched_off": "Oprită",
+          "night": "Soarele e sub orizont",
+          "missing_data": "Lipsesc date",
+          "forecast_below_threshold": "Prognoza e sub prag",
+          "sunset_soon": "E prea aproape de apus",
+          "forecast_insufficient": "Nu mai e destulă producție",
+          "ok": "E destulă producție"
+        }
+      }
+    },
+    "switch": {
+      "battery_optimization": {
+        "name": "Optimizare baterie"
+      }
+    },
+    "number": {
+      "export_threshold_w": {
+        "name": "Prag injecție"
+      },
+      "forecast_threshold_kwh": {
+        "name": "Prag prognoză zilnică"
       }
     }
   },

@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Prognoză gratuită a producției fotovoltaice pentru Home Assistant, fără cont,
+Prognoză gratuită a producției fotovoltaice și optimizarea încărcării bateriei pentru Home Assistant, fără cont,
 fără cheie API și fără abonament. Datele meteo vin de la
 [Open-Meteo](https://open-meteo.com/), iar modelul PV rulează local, în
 Home Assistant.
@@ -142,6 +142,93 @@ Cu setările implicite, o integrare face pe zi cam 48 de apeluri de prognoză ș
 panouri nu e modelată (calibrarea sare acele zile), iar precizia depinde de
 modelele meteo din zona ta. În Europa, modelele DWD ICON și ECMWF sunt foarte
 bune.
+
+## Optimizarea încărcării bateriei (opțional)
+
+În zilele cu soare, o baterie lăsată singură se umple până la mijlocul
+dimineții, iar la prânz invertorul sau limita de injecție taie producția.
+Partea asta a integrării amână încărcarea: bateria se încarcă doar cu
+surplusul de peste un prag de injecție și doar cât prognoza spune că mai e
+destulă producție ca s-o umple până la apus. Merge cu orice invertor care are
+în Home Assistant o **entitate `number` pentru puterea maximă de încărcare a
+bateriei** (W sau kW; minimul și maximul se citesc din entitate).
+
+### Configurare
+
+**Setări → Dispozitive și servicii → Solar Forecast Free → Configurează →
+Optimizarea încărcării bateriei** (sau butonul **⚙ Setări** de pe pagină) și
+alegi:
+
+| Câmp | Ce alegi |
+|---|---|
+| Limita de încărcare | Entitatea `number` cu **puterea** maximă de încărcare a bateriei |
+| Starea de încărcare | Senzorul în % al bateriei |
+| Puterea bateriei | Puterea de încărcare / descărcare, pozitivă la încărcare (altfel bifezi *inversează*) |
+| Puterea injectată în rețea | Pozitivă când trimiți în rețea (altfel bifezi *inversează*) |
+| Stația de încărcare auto (opțional) | Puterea stației / a contorului ei; peste pragul mașinii intră la consum |
+| Puterea PV, consumul casei, limita de injecție, prețul (opțional) | Doar pentru senzorii de câștig |
+
+Apoi pornești **comutatorul „Optimizare baterie”** (după instalare e oprit).
+
+> [!WARNING]
+> Nu o rula împreună cu altă automatizare care schimbă aceeași limită. La
+> oprirea comutatorului, la apus, noaptea și la oprirea integrării, limita
+> revine la maxim.
+
+### Regulile
+
+La fiecare 2 minute (se poate schimba):
+
+1. ținta = încărcarea de acum + injecția în rețea − pragul de injecție, între
+   0 și maxim, rotunjită la 100 W;
+2. ținta se aplică doar dacă toate datele sunt valide, **prognoza de azi ≥
+   pragul zilnic**, **până la apus sunt mai mult decât orele de rezervă** și
+   **prognoza P10 rămasă − consumul (casa + mașina) până la apus ≥ ce lipsește
+   bateriei × factorul de siguranță**;
+3. altfel limita e maximă;
+4. limita se schimbă doar când diferența e de cel puțin pasul minim, sau când
+   ținta e 0 ori maximul.
+
+| Parametru | Implicit |
+|---|---|
+| Limita maximă de încărcare | maximul entității |
+| Capacitatea bateriei | 20 kWh |
+| Consumul mediu al casei | 0,8 kW |
+| Factor de siguranță | 1,5 |
+| Ore de rezervă până la apus | 2,5 h |
+| Pasul minim | 300 W |
+| Prag mașină | 300 W |
+| Prag injecție (entitate number) | 5000 W |
+| Prag prognoză zilnică (entitate number) | 40 kWh |
+
+### Entități și pagină
+
+* comutatorul „Optimizare baterie”, numerele „Prag injecție” și „Prag
+  prognoză zilnică”;
+* „Stare optimizare baterie” (oprită / noapte / amână / încarcă la maxim), cu
+  detaliile în atribute, „Motiv …”, „Limita țintă de încărcare”;
+* câștigul: putere, energie (total, azi, luna) și bani (azi, luna, total).
+  Câștig = min(puterea de încărcare, PV − min(limita invertorului, limita de
+  injecție + consumul casei)), cât optimizarea e pornită: producția care
+  altfel ar fi fost tăiată.
+
+În bara laterală apare pagina **„Optimizare baterie”** (o poți ascunde din
+setări). Același card îl poți pune pe orice dashboard: `type:
+custom:solar-forecast-free-card`.
+
+### Exemple
+
+| Invertor (integrare) | Limita de încărcare | Puterea bateriei | Injecția în rețea |
+|---|---|---|---|
+| Huawei SUN2000 (huawei_solar) | `number.inverter_maximum_charging_power` (sau `number.batteries_maximum_charging_power`) | `sensor.batteries_charge_discharge_power` | `sensor.power_meter_active_power` (pozitiv = injecție) sau la EMMA `sensor.emma_feed_in_power` |
+| Solis (solis_modbus / solax) | numărul cu puterea maximă de încărcare, dacă integrarea îl dă în W | senzorul puterii bateriei | puterea contorului; bifezi *inversează* dacă importul e pozitiv |
+| Deye / Sunsynk (Solarman) | `number.*_battery_max_charging_power`, dacă există (unele dau doar curent în A — nu merge) | `sensor.*_battery_power` (des negativ la încărcare → bifezi inversarea) | `sensor.*_grid_power` (des negativ la injecție → bifezi inversarea) |
+| GoodWe (goodwe) | numărul de limită de putere, dacă există | `sensor.battery_power` | `sensor.active_power` |
+| Victron (Modbus / MQTT) | puterea maximă de încărcare ESS | puterea bateriei | suma L1–L3 / puterea rețelei |
+
+Numele entităților diferă de la o integrare și versiune la alta: verifică
+înainte de pornire că numărul e chiar o limită de **putere** și că semnele se
+potrivesc.
 
 ## Licență
 

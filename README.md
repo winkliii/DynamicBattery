@@ -2,7 +2,7 @@
 
 [Română](README.ro.md)
 
-A free PV production forecast for Home Assistant. No account, no API key, no
+A free PV production forecast and battery charge optimisation for Home Assistant. No account, no API key, no
 subscription. Weather comes from [Open-Meteo](https://open-meteo.com/), and the
 PV model runs locally inside Home Assistant.
 
@@ -140,12 +140,98 @@ Typical API usage for one entry with the defaults: about 48 forecast calls and
 (calibration skips those days), and accuracy depends on the weather models in
 your area. In Europe the DWD ICON and ECMWF models are very good.
 
+## Battery charge optimisation (optional)
+
+On sunny days a battery left alone fills up by mid-morning, and at noon the
+inverter or the export limit cuts the production. This part of the
+integration delays the charge: the battery is charged only with the surplus
+above an export threshold, and only while the forecast says there is enough
+production left to fill it before sunset. It works with any inverter that has
+a **`number` entity for the maximum battery charging power** in Home Assistant
+(W or kW; the min / max are read from the entity).
+
+### Setup
+
+**Settings → Devices & services → Solar Forecast Free → Configure → Battery
+charge optimisation** (or the **⚙ Settings** button on the page) and choose:
+
+| Field | What to choose |
+|---|---|
+| Charge limit | The `number` entity with the maximum battery charging **power** |
+| State of charge | Battery % sensor |
+| Battery power | Charge / discharge power, positive while charging (tick *invert* otherwise) |
+| Grid export power | Power sent to the grid, positive while exporting (tick *invert* otherwise) |
+| EV charger (optional) | Power of the charger / its meter; counted as consumption above the car threshold |
+| PV power, house load, export limit, price (optional) | Only for the "gain" sensors |
+
+Then turn on **switch "Battery optimisation"** (it starts off).
+
+> [!WARNING]
+> Do not run it together with another automation that changes the same
+> charge limit. When the switch is turned off, at sunset, at night and when
+> the integration is unloaded, the limit is put back to the maximum.
+
+### The rules
+
+Every 2 minutes (configurable):
+
+1. target = current charging power + grid export − export threshold, between
+   0 and the maximum, rounded to 100 W;
+2. the target is used only if all values are valid, **today's forecast ≥ the
+   daily threshold**, **sunset is more than the reserve hours away**, and the
+   **remaining P10 forecast − (house + car) consumption until sunset ≥ energy
+   missing in the battery × safety factor**;
+3. otherwise the limit is the maximum;
+4. the limit changes only when the difference is at least the minimum step, or
+   when the target is 0 or the maximum.
+
+| Parameter | Default |
+|---|---|
+| Maximum charge limit | the entity's max |
+| Battery capacity | 20 kWh |
+| Average house consumption | 0.8 kW |
+| Safety factor | 1.5 |
+| Reserve hours before sunset | 2.5 h |
+| Minimum step | 300 W |
+| Car threshold | 300 W |
+| Export threshold (number entity) | 5000 W |
+| Daily forecast threshold (number entity) | 40 kWh |
+
+### Entities and page
+
+* `switch.*_battery_optimisation`, `number.*_export_threshold`,
+  `number.*_daily_forecast_threshold`;
+* `sensor.*_battery_optimisation_status` (off / night / delaying /
+  charging at full power) with the details in its attributes, `…_reason`,
+  `…_charge_limit_target`;
+* gain: power, energy (total, today, month) and money (today, month, total).
+  Gain = min(charging power, PV − min(inverter limit, export limit + house
+  load)), while the optimisation is on: production that would otherwise be
+  cut.
+
+A page **"Battery optimisation"** is added to the sidebar (hide it in the
+settings). The same card can be put on any dashboard: `type:
+custom:solar-forecast-free-card`.
+
+### Examples
+
+| Inverter (integration) | Charge limit | Battery power | Grid export |
+|---|---|---|---|
+| Huawei SUN2000 (huawei_solar) | `number.inverter_maximum_charging_power` (or `number.batteries_maximum_charging_power`) | `sensor.batteries_charge_discharge_power` | `sensor.power_meter_active_power` (positive = export) or EMMA `sensor.emma_feed_in_power` |
+| Solis (solis_modbus / solax) | the battery max charge power number, if your integration exposes it in W | battery power sensor | meter power, tick *invert* if import is positive |
+| Deye / Sunsynk (Solarman) | `number.*_battery_max_charging_power` if present (some only expose current in A — not suitable) | `sensor.*_battery_power` (often negative = charging → tick invert) | `sensor.*_grid_power` (often negative = export → tick invert) |
+| GoodWe (goodwe) | power limit number, if available | `sensor.battery_power` | `sensor.active_power` |
+| Victron (Modbus / MQTT) | ESS max charge power number | battery power | grid L1–L3 sum / grid power |
+
+Entity names differ between integrations and versions: check that the number
+really is a **power** limit and that the signs match before you turn it on.
+
 ## Development
 
 ```bash
 python3.14 -m venv .venv && . .venv/bin/activate
 pip install -r requirements_test.txt
-pip install -r requirements_test.txt -c "$(python -c 'import homeassistant,os;print(os.path.dirname(homeassistant.__file__))')/package_constraints.txt"
+pip install -r requirements_test.txt home-assistant-frontend -c "$(python -c 'import homeassistant,os;print(os.path.dirname(homeassistant.__file__))')/package_constraints.txt"
 pytest -q
 ```
 

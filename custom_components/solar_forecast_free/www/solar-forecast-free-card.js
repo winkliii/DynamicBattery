@@ -1,0 +1,464 @@
+// Solar Forecast Free: battery optimisation card + sidebar page.
+// The entities come from the integration (websocket solar_forecast_free/info),
+// so nothing is hard-coded; the ⚙ button changes them.
+const SFF_VERSION = "0.2.0";
+const C = { bat: "#1D9E75", pv: "#EF9F27", grid: "#378ADD", imp: "#E24B4A", car: "#7F77DD" };
+
+const TXT = {
+  ro: {
+    title: "Optimizare încărcare baterie", opt: "Optimizare", settings: "Setări",
+    on: "Pornită.", off: "Oprită.", offText: "Bateria se încarcă normal.",
+    onText: (inj, fc) => `Intervine când injecția trece de ${inj} și prognoza zilei e de cel puțin ${fc} kWh.`,
+    state: { delaying: "Amână încărcarea", charging_max: "Încarcă la maxim", night: "Noapte: încărcare la maxim", off: "Oprită" },
+    reason: {
+      ok: "e destulă producție până la apus", forecast_below_threshold: "prognoza zilei e sub prag",
+      sunset_soon: "e prea aproape de apus", forecast_insufficient: "producția rămasă nu ajunge să umple bateria",
+      missing_data: "lipsesc date de la senzori sau prognoză", night: "soarele e sub orizont", switched_off: "optimizarea e oprită",
+    },
+    battery: "Baterie", bpower: "Putere baterie", grid: "Injecție rețea", limit: "Limită încărcare", car: "Încărcare mașină", gainNow: "Câștig acum",
+    idle: "în repaus", charging: "▲ se încarcă", discharging: "▼ se descarcă", exported: "trimisă în rețea", imported: "luată din rețea", noExchange: "fără schimb",
+    noLimit: "fără limită", limited: "limitată", carOn: "se încarcă", carOff: "nu se încarcă", noCar: "fără stație",
+    fcToday: "Prognoză azi", above: "peste pragul de ", below: "sub pragul de ", remaining: "Rămas azi", p10: "P10",
+    gainTitle: "Câștig din optimizare", estimated: "estimat", today: "Azi", month: "Luna aceasta", total: "Total",
+    chart: "câștig zilnic, kWh · ultimele 30 de zile", now: "azi",
+    setTitle: "Setări optimizare", expThr: "Prag injecție", expThrD: "de la ce putere trimisă în rețea intervine",
+    fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine", price: "Preț energie", priceD: "tarif injecție",
+    lastSet: "Ultima schimbare a limitei", never: "niciodată", notConfigured: "Optimizarea bateriei nu e configurată încă. Apasă ⚙ Setări și alege entitățile invertorului și ale bateriei.",
+    save: "Salvează", cancel: "Renunță", saving: "Se salvează…", saved: "Salvat. Integrarea se reîncarcă.", adminOnly: "Doar un administrator poate schimba setările.",
+    noForecast: "Nu găsesc integrarea Solar Forecast Free.",
+    detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
+    sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
+    f: {
+      charge_limit_entity: ["Limita de încărcare (number)", "Entitatea number a invertorului cu puterea maximă de încărcare a bateriei."],
+      battery_soc_entity: ["Starea de încărcare (SOC)", "Senzorul în % al bateriei."],
+      battery_power_entity: ["Puterea bateriei", "Pozitivă la încărcare."],
+      battery_power_invert: ["Inversează semnul puterii bateriei", "Bifează dacă senzorul e negativ la încărcare."],
+      grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
+      grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
+      car_charger_entity: ["Stația de încărcare auto (opțional)", "Puterea stației / contorul ei."],
+      pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
+      house_load_entity: ["Consumul casei (pentru câștig)", "Puterea consumată de casă."],
+      price_entity: ["Prețul energiei injectate (entitate)", "Opțional, ex. input_number cu lei/kWh."],
+      price: ["Prețul energiei injectate", "Folosit dacă nu alegi o entitate."],
+      export_limit_kw: ["Limita de injecție în rețea (kW)", "Pentru calculul câștigului."],
+      max_charge_w: ["Limita maximă de încărcare (W)", "Gol = maximul entității."],
+      capacity_kwh: ["Capacitatea bateriei (kWh)", ""], house_kw: ["Consumul mediu al casei (kW)", ""],
+      safety_factor: ["Factor de siguranță", ""], reserve_hours: ["Ore de rezervă până la apus", ""],
+      min_step_w: ["Pasul minim (W)", "Limita se schimbă doar cu cel puțin atât."], car_threshold_w: ["Prag mașină (W)", "Peste această putere se consideră că mașina se încarcă."],
+      battery_interval_s: ["Interval (secunde)", ""], show_panel: ["Arată pagina în bara laterală", ""],
+    },
+  },
+  en: {
+    title: "Battery charge optimisation", opt: "Optimisation", settings: "Settings",
+    on: "On.", off: "Off.", offText: "The battery charges normally.",
+    onText: (inj, fc) => `Acts when export exceeds ${inj} and the day's forecast is at least ${fc} kWh.`,
+    state: { delaying: "Delaying the charge", charging_max: "Charging at full power", night: "Night: full power", off: "Off" },
+    reason: {
+      ok: "enough production left until sunset", forecast_below_threshold: "the day's forecast is below the threshold",
+      sunset_soon: "too close to sunset", forecast_insufficient: "remaining production would not fill the battery",
+      missing_data: "sensor or forecast data missing", night: "the sun is below the horizon", switched_off: "optimisation is off",
+    },
+    battery: "Battery", bpower: "Battery power", grid: "Grid export", limit: "Charge limit", car: "Car charging", gainNow: "Gain now",
+    idle: "idle", charging: "▲ charging", discharging: "▼ discharging", exported: "to the grid", imported: "from the grid", noExchange: "no exchange",
+    noLimit: "no limit", limited: "limited", carOn: "charging", carOff: "not charging", noCar: "no charger",
+    fcToday: "Forecast today", above: "above the threshold of ", below: "below the threshold of ", remaining: "Remaining today", p10: "P10",
+    gainTitle: "Gain from optimisation", estimated: "estimated", today: "Today", month: "This month", total: "Total",
+    chart: "daily gain, kWh · last 30 days", now: "today",
+    setTitle: "Optimisation settings", expThr: "Export threshold", expThrD: "grid export at which it acts",
+    fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast", price: "Energy price", priceD: "export tariff",
+    lastSet: "Last limit change", never: "never", notConfigured: "Battery optimisation is not configured yet. Press ⚙ Settings and choose the inverter and battery entities.",
+    save: "Save", cancel: "Cancel", saving: "Saving…", saved: "Saved. The integration reloads.", adminOnly: "Only an administrator can change the settings.",
+    noForecast: "Solar Forecast Free integration not found.",
+    detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
+    sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
+    f: {
+      charge_limit_entity: ["Charge limit (number)", "The inverter's number entity with the maximum battery charging power."],
+      battery_soc_entity: ["State of charge (SOC)", "Battery % sensor."],
+      battery_power_entity: ["Battery power", "Positive while charging."],
+      battery_power_invert: ["Invert battery power sign", "Tick if the sensor is negative while charging."],
+      grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
+      grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
+      car_charger_entity: ["EV charger (optional)", "Charger power / its meter."],
+      pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
+      house_load_entity: ["House consumption (for the gain)", "Power used by the house."],
+      price_entity: ["Export price (entity)", "Optional, e.g. an input_number per kWh."],
+      price: ["Export price", "Used when no entity is chosen."],
+      export_limit_kw: ["Grid export limit (kW)", "For the gain calculation."],
+      max_charge_w: ["Maximum charge limit (W)", "Empty = the entity's max."],
+      capacity_kwh: ["Battery capacity (kWh)", ""], house_kw: ["Average house load (kW)", ""],
+      safety_factor: ["Safety factor", ""], reserve_hours: ["Reserve hours before sunset", ""],
+      min_step_w: ["Minimum step (W)", "The limit only changes by at least this."], car_threshold_w: ["Car threshold (W)", "Above this the car counts as charging."],
+      battery_interval_s: ["Interval (seconds)", ""], show_panel: ["Show the page in the sidebar", ""],
+    },
+  },
+};
+
+const FIELDS = [
+  ["ent", "charge_limit_entity", { entity: { domain: "number" } }],
+  ["ent", "battery_soc_entity", { entity: { domain: "sensor", device_class: "battery" } }],
+  ["ent", "battery_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["ent", "battery_power_invert", { boolean: {} }],
+  ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["ent", "grid_export_invert", { boolean: {} }],
+  ["ent", "car_charger_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["par", "max_charge_w", { number: { min: 0, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }, ""],
+  ["par", "capacity_kwh", { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } }, 20],
+  ["par", "house_kw", { number: { min: 0, max: 100, step: 0.1, mode: "box", unit_of_measurement: "kW" } }, 0.8],
+  ["par", "safety_factor", { number: { min: 1, max: 5, step: 0.1, mode: "box" } }, 1.5],
+  ["par", "reserve_hours", { number: { min: 0, max: 12, step: 0.5, mode: "box", unit_of_measurement: "h" } }, 2.5],
+  ["par", "min_step_w", { number: { min: 0, max: 5000, step: 50, mode: "box", unit_of_measurement: "W" } }, 300],
+  ["par", "car_threshold_w", { number: { min: 0, max: 22000, step: 50, mode: "box", unit_of_measurement: "W" } }, 300],
+  ["par", "battery_interval_s", { number: { min: 30, max: 900, step: 10, mode: "box", unit_of_measurement: "s" } }, 120],
+  ["par", "show_panel", { boolean: {} }, true],
+  ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["gain", "house_load_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["gain", "export_limit_kw", { number: { min: 0, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } }],
+  ["gain", "price_entity", { entity: { domain: ["input_number", "sensor", "number"] } }],
+  ["gain", "price", { number: { min: 0, max: 100, step: 0.001, mode: "box" } }],
+];
+
+const fmtN = (x, d = 1) => (x === null || x === undefined || isNaN(x) ? "–" : x.toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const fmtW = (w) => (w === null || isNaN(w) ? "–" : Math.abs(w) >= 1000 ? fmtN(Math.abs(w) / 1000, 2) + " kW" : Math.round(Math.abs(w)) + " W");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+async function sffLoadHaElements() {
+  if (customElements.get("ha-selector")) return true;
+  try {
+    const helpers = await window.loadCardHelpers();
+    const card = await helpers.createCardElement({ type: "entities", entities: [] });
+    if (card?.constructor?.getConfigElement) await card.constructor.getConfigElement();
+  } catch (e) { /* fallback below */ }
+  await Promise.race([customElements.whenDefined("ha-selector"), new Promise((r) => setTimeout(r, 4000))]);
+  return !!customElements.get("ha-selector");
+}
+
+const CSS = `:host{display:block}.w{display:flex;flex-direction:column;gap:12px}ha-card{padding:18px}
+.m{font-size:12px;color:var(--secondary-text-color)}.h{font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.btn{border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);border-radius:18px;padding:6px 12px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.btn.p{background:var(--primary-color);color:var(--text-primary-color,#fff);border-color:var(--primary-color)}
+.sw{width:48px;height:28px;border-radius:14px;background:var(--divider-color);position:relative;cursor:pointer;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:${C.bat}}.sw.on::after{left:23px}
+.tg{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 12px}.tgi{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:12px;font-size:14px;flex:1;min-width:170px;justify-content:space-between}
+.st{font-size:14px;line-height:1.45;margin-bottom:14px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.t{border:1px solid var(--divider-color);border-radius:14px;padding:12px 14px;cursor:pointer;min-width:0;display:flex;flex-direction:column;gap:3px}
+.t .top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--secondary-text-color)}.t .top ha-icon{--mdc-icon-size:18px}
+.t b{font-size:22px;font-weight:500;line-height:1.2;white-space:nowrap}.t .s{font-size:12px;color:var(--secondary-text-color);min-height:16px}
+.bar{position:relative;height:6px;border-radius:3px;background:var(--divider-color);margin-top:5px}.bar span{display:block;height:100%;border-radius:3px;transition:width .6s}
+.mk{position:absolute;top:-4px;width:2px;height:14px;background:var(--primary-text-color);opacity:.6}
+.fc{margin-top:14px}.fc .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px}
+.gain{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gc{background:var(--secondary-background-color);border-radius:14px;padding:12px 14px;cursor:pointer;min-width:0}
+.gc b{display:block;font-size:24px;font-weight:500;margin-top:2px;color:${C.bat};white-space:nowrap}.gc .k{font-size:13px;color:var(--secondary-text-color)}
+.ch{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;align-items:end;height:110px;margin-top:14px}
+.ch div{border-radius:3px 3px 1px 1px;background:${C.bat};min-height:2px;transition:height .6s}.ch div.z{background:var(--divider-color)}
+.ax{display:flex;justify-content:space-between;margin-top:4px}
+.sr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--divider-color)}.sr:first-child{border-top:none}
+.sr .l{cursor:pointer;min-width:0}.sr .l div:first-child{font-size:14px}
+.stp{display:flex;align-items:center;gap:8px;flex:none}.stp b{min-width:92px;text-align:center;font-size:16px;font-weight:500}
+.rb{width:34px;height:34px;border-radius:50%;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center}.rb:active{transform:scale(.94)}
+.warn{padding:12px;border-radius:12px;background:rgba(239,159,39,.15);font-size:14px}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:10;overflow:auto;padding:24px 12px}
+.dlg .in{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;max-width:640px;width:100%;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
+.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
+.act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:var(--card-background-color,#fff);padding-top:10px}
+@media(max-width:520px){.gain{grid-template-columns:1fr}.stp b{min-width:76px}}`;
+
+class SolarForecastFreeCard extends HTMLElement {
+  setConfig(config) { this._config = config || {}; }
+  getCardSize() { return 14; }
+  static getStubConfig() { return {}; }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._t = TXT[(hass.language || "en").startsWith("ro") ? "ro" : "en"];
+    if (!this._built) this._build();
+    if (!this._info && !this._loading) this._loadInfo();
+    this._update();
+    if (this._E && (!this._statsAt || Date.now() - this._statsAt > 1800000)) this._stats();
+  }
+
+  async _loadInfo() {
+    this._loading = true;
+    try {
+      const msg = { type: "solar_forecast_free/info" };
+      const id = this._config?.entry_id;
+      if (id) msg.entry_id = id;
+      const res = await this._hass.callWS(msg);
+      this._admin = res.is_admin;
+      this._entry = res.entries.find((e) => e.battery) || res.entries[0] || null;
+      this._info = res;
+      this._mapEntities();
+      this._render();
+      this._update();
+      this._stats();
+    } catch (e) {
+      this._info = { entries: [], error: String(e) };
+      this._render();
+    }
+    this._loading = false;
+    clearTimeout(this._infoT);
+    this._infoT = setTimeout(() => { this._info = null; this._loadInfo(); }, 300000);
+  }
+
+  _mapEntities() {
+    const e = this._entry;
+    if (!e) { this._E = null; return; }
+    const ent = e.entities || {}, b = e.battery || {};
+    this._E = {
+      en: ent.battery_optimization, status: ent.battery_optimization_status, reason: ent.battery_optimization_reason,
+      lim: b.limit_entity, soc: b.soc_entity, bp: b.battery_power_entity, inj: b.export_entity, car: b.car_entity,
+      fc: ent.forecast_today, fcr: ent.forecast_remaining_today, gp: ent.optimization_gain_power,
+      gd: ent.optimization_gain_today, gdl: ent.optimization_gain_money_today, gm: ent.optimization_gain_month,
+      gml: ent.optimization_gain_money_month, gt: ent.optimization_gain_energy, gtl: ent.optimization_gain_money_total,
+      pinj: ent.export_threshold_w, pfc: ent.forecast_threshold_kwh, price: b.price_entity,
+    };
+    this._binv = !!b.battery_power_invert;
+    this._einv = !!b.export_invert;
+    this._max = b.max_charge_w || 7500;
+  }
+
+  _build() {
+    this._built = true;
+    this.attachShadow({ mode: "open" });
+    this._pend = {};
+    this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
+    this._render();
+  }
+
+  _render() {
+    const t = this._t, r = this.shadowRoot;
+    if (!r) return;
+    const tile = (id, icon, col, name, bar) => `<div class="t" data-k="${id}"><div class="top"><ha-icon icon="${icon}" style="color:${col}"></ha-icon>${name}</div><b id="${id}"></b><span class="s" id="${id}s"></span>${bar ? `<div class="bar"><span id="${id}b"></span>${bar === "mk" ? `<i class="mk" id="${id}m"></i>` : ""}</div>` : ""}</div>`;
+    const gc = (id, kE, lE, name) => `<div class="gc" data-k="${lE}"><div class="k">${name}</div><b id="${id}l"></b><div class="m" id="${id}k"></div></div>`;
+    const sr = (id, name, desc) => `<div class="sr"><div class="l" data-k="${id}"><div>${name}</div><div class="m">${desc}</div></div><div class="stp"><button class="rb" data-step="${id}" data-d="-1">−</button><b id="${id}"></b><button class="rb" data-step="${id}" data-d="1">+</button></div></div>`;
+    const head = `<div class="hd"><span class="h"><ha-icon icon="mdi:battery-sync"></ha-icon>${t.title}</span><button class="btn" id="setb"><ha-icon icon="mdi:cog" style="--mdc-icon-size:18px"></ha-icon>${t.settings}</button></div>`;
+    if (this._info && !this._entry) { r.innerHTML = `<style>${CSS}</style><ha-card><div class="warn">${t.noForecast}</div></ha-card>`; return; }
+    const configured = this._entry && this._entry.battery;
+    if (this._info && !configured) {
+      r.innerHTML = `<style>${CSS}</style><div class="w"><ha-card>${head}<div class="warn">${t.notConfigured}</div></ha-card></div>${this._dlgHtml()}`;
+      this._wireDialog();
+      return;
+    }
+    r.innerHTML = `<style>${CSS}</style><div class="w">
+<ha-card>${head}
+<div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
+<div class="st" id="st"></div>
+<div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
+<div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div></div></ha-card>
+<ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
+<div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
+<div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
+<ha-card><div class="hd" style="margin-bottom:4px"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span></div><div>
+${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
+<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
+    this._wireDialog();
+  }
+
+  _dlgHtml() { return `<div class="dlg" id="dlg" style="display:none"><div class="in" id="dlgin"></div></div>`; }
+  _wireDialog() { /* events handled in _click */ }
+
+  _s(k) { const id = this._E?.[k]; return id ? this._hass.states[id] : undefined; }
+  _v(k) { return parseFloat(this._s(k)?.state); }
+  _pw(k, inv) {
+    const s = this._s(k); if (!s) return NaN;
+    let v = parseFloat(s.state); if (isNaN(v)) return NaN;
+    const u = String(s.attributes.unit_of_measurement || "W").toLowerCase();
+    if (u === "kw") v *= 1000; else if (u === "mw") v *= 1e6;
+    return inv ? -v : v;
+  }
+
+  _more(k) {
+    const id = this._E?.[k];
+    if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+  }
+
+  _click(ev) {
+    const p = ev.composedPath();
+    const has = (id) => p.find((n) => n.id === id);
+    if (has("setb")) { this._openSettings(); return; }
+    if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
+    if (has("dsave")) { this._saveSettings(); return; }
+    if (p.find((n) => n.id === "dlgin")) return;
+    const stp = p.find((n) => n.dataset && n.dataset.step);
+    if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
+    if (has("en") && this._E?.en) { this._hass.callService("switch", "toggle", { entity_id: this._E.en }); return; }
+    const k = p.find((n) => n.dataset && n.dataset.k);
+    if (k) this._more(k.dataset.k);
+  }
+
+  _step(k, d) {
+    const s = this._s(k); if (!s) return;
+    const a = s.attributes, st = a.step || 1, cur = this._pend[k] ?? parseFloat(s.state);
+    const nv = Math.round(Math.min(a.max ?? 1e9, Math.max(a.min ?? -1e9, cur + d * st)) / st) * st;
+    this._pend[k] = +nv.toFixed(4); this._update(); clearTimeout(this["_t" + k]);
+    this["_t" + k] = setTimeout(() => {
+      this._hass.callService("number", "set_value", { entity_id: this._E[k], value: this._pend[k] });
+      setTimeout(() => { delete this._pend[k]; this._update(); }, 2500);
+    }, 800);
+  }
+
+  _update() {
+    const r = this.shadowRoot, t = this._t;
+    if (!r || !this._E || !r.getElementById("st")) return;
+    const $ = (i) => r.getElementById(i), z = (x) => (isNaN(x) ? 0 : x);
+    const en = this._s("en")?.state === "on";
+    const pinj = this._pend.pinj ?? this._v("pinj"), pfc = this._pend.pfc ?? this._v("pfc");
+    $("en").classList.toggle("on", en);
+    const status = this._s("status"), reason = this._s("reason")?.state;
+    const sv = status?.state, at = status?.attributes || {};
+    let st = en ? `<b style="font-weight:500;color:${C.bat}">${t.on}</b> ${t.onText(fmtW(pinj), fmtN(pfc, 0))}` : `<b style="font-weight:500">${t.off}</b> ${t.offText}`;
+    if (en && sv && t.state[sv]) {
+      st += `<br><span class="m">${esc(t.state[sv])}${reason && t.reason[reason] ? " – " + esc(t.reason[reason]) : ""}`;
+      if (at.needed_kwh !== undefined && at.available_kwh !== undefined && sv !== "night") st += t.detail(fmtN(at.needed_kwh), fmtN(at.available_kwh), fmtN(at.hours_to_sunset));
+      st += "</span>";
+    }
+    if (at.last_error) st += `<br><span class="m" style="color:${C.imp}">${esc(at.last_error)}</span>`;
+    $("st").innerHTML = st;
+
+    const soc = this._v("soc");
+    $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
+    $("socb").style.width = Math.max(0, Math.min(100, z(soc))) + "%";
+    $("socb").style.background = soc >= 60 ? C.bat : soc >= 30 ? C.pv : C.imp;
+    const bp = this._pw("bp", this._binv);
+    $("bp").textContent = fmtW(bp);
+    $("bps").innerHTML = isNaN(bp) ? "" : Math.abs(bp) < 20 ? t.idle : bp > 0 ? `<span style="color:${C.bat}">${t.charging}</span>` : `<span style="color:#E8710A">${t.discharging}</span>`;
+    const inj = this._pw("inj", this._einv), mx = this._max;
+    $("inj").textContent = isNaN(inj) ? "–" : Math.abs(inj) < 20 ? "0 W" : fmtW(inj);
+    $("inj").style.color = inj >= 20 ? C.grid : inj <= -20 ? C.imp : "";
+    $("injs").textContent = isNaN(inj) ? "" : inj >= 20 ? t.exported : inj <= -20 ? t.imported : t.noExchange;
+    $("injb").style.width = Math.max(0, Math.min(100, (z(inj) / mx) * 100)) + "%";
+    $("injb").style.background = z(inj) >= z(pinj) ? C.pv : C.grid;
+    $("injm").style.left = Math.min(100, (z(pinj) / mx) * 100) + "%";
+    let lim = this._pw("lim");
+    $("lim").textContent = fmtW(lim);
+    $("lims").textContent = isNaN(lim) ? "" : lim >= mx ? t.noLimit : t.limited;
+    $("limb").style.width = Math.max(0, Math.min(100, (z(lim) / mx) * 100)) + "%";
+    $("limb").style.background = lim >= mx ? "var(--secondary-text-color)" : C.pv;
+    if (this._E.car) { const car = this._pw("car"); $("car").textContent = fmtW(car); $("cars").textContent = car > 50 ? t.carOn : t.carOff; }
+    else { $("car").textContent = "–"; $("cars").textContent = t.noCar; }
+    const price = this._E.price ? parseFloat(this._s("price")?.state) : this._entry?.battery?.price;
+    const gp = this._v("gp");
+    $("gp").textContent = fmtW(gp);
+    $("gps").textContent = price ? fmtN(price, 2) + "/kWh" : "";
+    const fc = this._v("fc"), fcr = this._v("fcr"), fcr10 = this._s("fcr")?.attributes?.estimate10;
+    const fmax = Math.max(z(fc), z(pfc), 1) * 1.15;
+    $("fcv").textContent = fmtN(fc) + " kWh";
+    $("fcs").textContent = isNaN(pfc) ? "" : (z(fc) >= pfc ? t.above : t.below) + fmtN(pfc, 0) + " kWh";
+    $("fcb").style.width = Math.min(100, (z(fc) / fmax) * 100) + "%";
+    $("fcb").style.background = z(fc) >= pfc ? C.pv : "var(--secondary-text-color)";
+    $("fcm").style.left = Math.min(100, (z(pfc) / fmax) * 100) + "%";
+    $("fcr").textContent = `${t.remaining}: ${fmtN(fcr)} kWh · ${t.p10} ${fmtN(fcr10)} kWh`;
+    const cur = this._s("gtl")?.attributes?.unit_of_measurement || "";
+    [["ga", "gd", "gdl"], ["gm", "gm", "gml"], ["gt", "gt", "gtl"]].forEach(([id, k, l]) => {
+      $(id + "l").textContent = fmtN(this._v(l), 2) + " " + cur;
+      $(id + "k").textContent = fmtN(this._v(k), 2) + " kWh";
+    });
+    $("pinj").textContent = fmtW(pinj);
+    $("pfc").textContent = fmtN(pfc, 0) + " kWh";
+    $("pret").textContent = price ? fmtN(price, 5) : "–";
+    const ls = at.last_set;
+    $("ls").textContent = ls ? fmtW(ls.value_w) : "–";
+    $("lsd").textContent = ls ? new Date(ls.at).toLocaleString("ro-RO", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : t.never;
+  }
+
+  async _stats() {
+    const id = this._E?.gt;
+    if (!id || !this.shadowRoot?.getElementById("ch")) return;
+    this._statsAt = Date.now();
+    const end = new Date(), start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 29);
+    try {
+      const res = await this._hass.callWS({ type: "recorder/statistics_during_period", start_time: start.toISOString(), period: "day", statistic_ids: [id], types: ["change"] });
+      const pts = res[id] || [], d = [];
+      for (let i = 0; i < 30; i++) {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const p = pts.find((x) => { const s = new Date(x.start); return s.getFullYear() === day.getFullYear() && s.getMonth() === day.getMonth() && s.getDate() === day.getDate(); });
+        d.push([day, p && p.change > 0 ? p.change : 0]);
+      }
+      const mx = Math.max(...d.map((x) => x[1]), 0.01), r = this.shadowRoot;
+      r.getElementById("ch").innerHTML = d.map(([day, v]) => `<div class="${v > 0 ? "" : "z"}" style="height:${v > 0 ? Math.max(4, (v / mx) * 100) : 2}%" title="${day.toLocaleDateString("ro-RO", { day: "numeric", month: "short" })}: ${fmtN(v, 2)} kWh"></div>`).join("");
+      r.getElementById("ax0").textContent = start.toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
+    } catch (e) { this._statsAt = Date.now() - 1500000; }
+  }
+
+  // ------------------------------------------------------------- settings
+  async _openSettings() {
+    const t = this._t, r = this.shadowRoot, dlg = r.getElementById("dlg"), inner = r.getElementById("dlgin");
+    if (!dlg || !this._entry) return;
+    if (!this._admin) { inner.innerHTML = `<p>${t.adminOnly}</p><div class="act"><button class="btn" id="dcancel">OK</button></div>`; dlg.style.display = "flex"; return; }
+    const haOk = await sffLoadHaElements();
+    const cur = { ...(this._entry.settings || {}) };
+    this._form = {};
+    FIELDS.forEach(([, key, , def]) => { this._form[key] = cur[key] ?? (def === undefined ? "" : def); });
+    let html = "", sec = "";
+    FIELDS.forEach(([s, key]) => {
+      if (s !== sec) { html += `<h3>${t.sections[s]}</h3>`; sec = s; }
+      html += `<div class="fld" data-f="${key}"></div>`;
+    });
+    inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div>${html}<div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
+    FIELDS.forEach(([, key, selector]) => {
+      const host = inner.querySelector(`[data-f="${key}"]`);
+      const [label, help] = t.f[key] || [key, ""];
+      if (haOk) {
+        const el = document.createElement("ha-selector");
+        el.hass = this._hass; el.selector = selector; el.label = label; el.helper = help;
+        el.value = this._form[key] === "" ? undefined : this._form[key];
+        el.required = false;
+        el.addEventListener("value-changed", (e) => { this._form[key] = e.detail.value ?? ""; });
+        host.appendChild(el);
+      } else {
+        const isBool = !!selector.boolean, isNum = !!selector.number;
+        host.innerHTML = `<label>${esc(label)}</label> ${isBool ? `<input type="checkbox" ${this._form[key] ? "checked" : ""}>` : `<input type="${isNum ? "number" : "text"}" value="${esc(this._form[key])}" placeholder="${selector.entity ? "sensor.…" : ""}">`}<div class="m">${esc(help)}</div>`;
+        const inp = host.querySelector("input");
+        inp.addEventListener("change", () => { this._form[key] = isBool ? inp.checked : isNum ? (inp.value === "" ? "" : +inp.value) : inp.value.trim(); });
+      }
+    });
+    dlg.style.display = "flex";
+  }
+
+  _closeSettings() { const d = this.shadowRoot.getElementById("dlg"); if (d) d.style.display = "none"; }
+
+  async _saveSettings() {
+    const t = this._t, msgEl = this.shadowRoot.getElementById("dmsg");
+    msgEl.textContent = t.saving;
+    const settings = {};
+    Object.entries(this._form || {}).forEach(([k, v]) => { if (v !== "" && v !== null && v !== undefined) settings[k] = v; });
+    try {
+      await this._hass.callWS({ type: "solar_forecast_free/save_battery", entry_id: this._entry.entry_id, settings });
+      msgEl.textContent = t.saved;
+      setTimeout(() => { this._closeSettings(); this._info = null; this._loadInfo(); }, 4000);
+    } catch (e) { msgEl.textContent = String(e.message || e); }
+  }
+}
+
+class SolarForecastFreePanel extends HTMLElement {
+  set hass(h) { this._hass = h; this._ensure(); this._card.hass = h; }
+  set panel(p) { this._panel = p; this._ensure(); }
+  set narrow(n) { this._narrow = n; this._ensure(); if (this._menu) this._menu.style.display = n ? "" : "none"; }
+  _ensure() {
+    if (this._card) return;
+    const root = this.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>:host{display:block;min-height:100vh;background:var(--primary-background-color)}
+.top{display:flex;align-items:center;gap:8px;height:56px;padding:0 12px;background:var(--app-header-background-color,var(--primary-color));color:var(--app-header-text-color,#fff);font-size:20px}
+.top button{background:none;border:none;color:inherit;font-size:22px;cursor:pointer;width:44px;height:44px}
+.body{max-width:1000px;margin:0 auto;padding:16px}</style><div class="top"><button id="m">☰</button><span id="tt"></span></div><div class="body"></div>`;
+    this._menu = root.getElementById("m");
+    this._menu.addEventListener("click", () => this.dispatchEvent(new Event("hass-toggle-menu", { bubbles: true, composed: true })));
+    this._menu.style.display = this._narrow ? "" : "none";
+    this._card = document.createElement("solar-forecast-free-card");
+    this._card.setConfig({ entry_id: this._panel?.config?.entry_id });
+    root.querySelector(".body").appendChild(this._card);
+    root.getElementById("tt").textContent = this._panel?.title || "Solar Forecast Free";
+  }
+}
+
+if (!customElements.get("solar-forecast-free-card")) customElements.define("solar-forecast-free-card", SolarForecastFreeCard);
+if (!customElements.get("solar-forecast-free-panel")) customElements.define("solar-forecast-free-panel", SolarForecastFreePanel);
+window.customCards = window.customCards || [];
+if (!window.customCards.find((c) => c.type === "solar-forecast-free-card")) {
+  window.customCards.push({ type: "solar-forecast-free-card", name: "Solar Forecast Free – battery optimisation", description: "Forecast + battery charge optimisation" });
+}
+console.info(`%c SOLAR-FORECAST-FREE %c ${SFF_VERSION} `, "background:#1D9E75;color:#fff", "");

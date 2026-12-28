@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 
 from .api import OpenMeteoClient, OpenMeteoError, OpenMeteoRateLimited
 from .const import (
+    BATTERY_KEYS,
     CACHE_MAX_AGE,
     CALIBRATION_DAYS,
     CALIBRATION_MAX,
@@ -77,6 +78,7 @@ OPTION_KEYS = (
     CONF_ENSEMBLE_MODELS,
     CONF_UPDATE_MINUTES,
     CONF_FORECAST_DAYS,
+    *BATTERY_KEYS,
 )
 
 
@@ -145,6 +147,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         self._loaded = False
         self._force = False
         self.last_api_call: datetime | None = None
+        self.optimizer: Any = None
         self.last_error: str | None = None
 
     # ------------------------------------------------------------------ helpers

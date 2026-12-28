@@ -11,6 +11,7 @@ from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
     SensorEntityDescription,
+    SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
 from homeassistant.core import HomeAssistant
@@ -19,9 +20,24 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .battery import (
+    REASON_LOW_FORECAST,
+    REASON_MISSING_DATA,
+    REASON_NIGHT,
+    REASON_NOT_ENOUGH,
+    REASON_OK,
+    REASON_SUNSET,
+    REASON_SWITCHED_OFF,
+    STATE_CHARGING,
+    STATE_DELAYING,
+    STATE_NIGHT,
+    STATE_OFF,
+)
 from .const import ATTRIBUTION, DOMAIN, NAME
 from .coordinator import SolarForecastConfigEntry, SolarForecastCoordinator
+from .entity import SolarForecastEntity
 from .forecast import Forecast
+from .optimizer import BatteryOptimizer
 
 PARALLEL_UPDATES = 0
 
@@ -317,10 +333,16 @@ async def async_setup_entry(
 ) -> None:
     """Set up the sensors."""
     coordinator = entry.runtime_data
-    async_add_entities(
+    entities: list[SensorEntity] = [
         SolarForecastSensor(coordinator, description)
         for description in _descriptions(coordinator.days)
-    )
+    ]
+    if coordinator.optimizer is not None:
+        entities += [
+            BatterySensor(entry, coordinator.optimizer, desc, hass.config.currency)
+            for desc in BATTERY_SENSORS
+        ]
+    async_add_entities(entities)
 
 
 class SolarForecastSensor(CoordinatorEntity[SolarForecastCoordinator], SensorEntity):
@@ -359,3 +381,145 @@ class SolarForecastSensor(CoordinatorEntity[SolarForecastCoordinator], SensorEnt
         if self.entity_description.attrs is None:
             return None
         return self.entity_description.attrs(self.coordinator, dt_util.utcnow())
+
+
+# --------------------------------------------------------------------- battery
+@dataclass(frozen=True, kw_only=True)
+class BatterySensorDescription(SensorEntityDescription):
+    """Describes one battery optimisation sensor."""
+
+    value: Callable[[BatteryOptimizer], Any]
+    money: bool = False
+
+
+def _status_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
+    info = opt.card_info()
+    d = info["decision"] or {}
+    return {
+        "reason": d.get("reason"),
+        "target_w": d.get("target_w"),
+        "needed_kwh": d.get("needed_kwh"),
+        "available_kwh": d.get("available_kwh"),
+        "hours_to_sunset": d.get("hours_to_sunset"),
+        "consumption_kw": d.get("consumption_kw"),
+        "forecast_today_kwh": d.get("forecast_today_kwh"),
+        "forecast_remaining_p10_kwh": d.get("forecast_remaining_p10_kwh"),
+        "last_set": info["last_set"],
+        "last_error": info["last_error"],
+    }
+
+
+BATTERY_SENSORS: tuple[BatterySensorDescription, ...] = (
+    BatterySensorDescription(
+        key="battery_optimization_status",
+        translation_key="battery_optimization_status",
+        device_class=SensorDeviceClass.ENUM,
+        options=[STATE_OFF, STATE_NIGHT, STATE_DELAYING, STATE_CHARGING],
+        value=lambda o: o.decision.state if o.decision else None,
+    ),
+    BatterySensorDescription(
+        key="battery_optimization_reason",
+        translation_key="battery_optimization_reason",
+        device_class=SensorDeviceClass.ENUM,
+        options=[
+            REASON_SWITCHED_OFF,
+            REASON_NIGHT,
+            REASON_MISSING_DATA,
+            REASON_LOW_FORECAST,
+            REASON_SUNSET,
+            REASON_NOT_ENOUGH,
+            REASON_OK,
+        ],
+        value=lambda o: o.decision.reason if o.decision else None,
+    ),
+    BatterySensorDescription(
+        key="battery_target_limit",
+        translation_key="battery_target_limit",
+        device_class=SensorDeviceClass.POWER,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        value=lambda o: o.decision.target_w if o.decision else None,
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_power",
+        translation_key="optimization_gain_power",
+        device_class=SensorDeviceClass.POWER,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement=UnitOfPower.WATT,
+        value=lambda o: o.gain_w,
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_energy",
+        translation_key="optimization_gain_energy",
+        device_class=SensorDeviceClass.ENERGY,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=lambda o: round(o.energy["total"], 4),
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_today",
+        translation_key="optimization_gain_today",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=lambda o: round(o.energy["today"], 4),
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_month",
+        translation_key="optimization_gain_month",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=2,
+        value=lambda o: round(o.energy["month"], 4),
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_money_today",
+        translation_key="optimization_gain_money_today",
+        money=True,
+        value=lambda o: round(o.money["today"], 2),
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_money_month",
+        translation_key="optimization_gain_money_month",
+        money=True,
+        value=lambda o: round(o.money["month"], 2),
+    ),
+    BatterySensorDescription(
+        key="optimization_gain_money_total",
+        translation_key="optimization_gain_money_total",
+        money=True,
+        value=lambda o: round(o.money["total"], 2),
+    ),
+)
+
+
+class BatterySensor(SolarForecastEntity, SensorEntity):
+    """A value of the battery optimisation."""
+
+    entity_description: BatterySensorDescription
+
+    def __init__(self, entry, optimizer: BatteryOptimizer, description, currency: str) -> None:
+        """Initialize."""
+        super().__init__(entry, description.key)
+        self.entity_description = description
+        self._opt = optimizer
+        if description.money:
+            self._attr_device_class = SensorDeviceClass.MONETARY
+            self._attr_native_unit_of_measurement = currency
+            self._attr_suggested_display_precision = 2
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the optimizer."""
+        self.async_on_remove(self._opt.add_listener(self.async_write_ha_state))
+
+    @property
+    def native_value(self) -> Any:
+        """Current value."""
+        return self.entity_description.value(self._opt)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Details of the decision on the status sensor."""
+        if self.entity_description.key == "battery_optimization_status":
+            return _status_attrs(self._opt)
+        return None

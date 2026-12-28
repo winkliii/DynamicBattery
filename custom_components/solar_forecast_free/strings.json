@@ -35,6 +35,52 @@
     "step": {
       "init": {
         "title": "Settings",
+        "menu_options": {
+          "forecast": "Forecast",
+          "battery": "Battery charge optimisation"
+        }
+      },
+      "battery": {
+        "title": "Battery charge optimisation",
+        "description": "Optional. Choose your inverter's number entity with the maximum battery charging power and the sensors below; the integration then delays charging on sunny days so the battery fills with the surplus above the export threshold instead of early in the morning. Turn it on with the switch \"Battery optimisation\". Do not run it together with another automation that changes the same limit.",
+        "data": {
+          "charge_limit_entity": "Charge limit (number entity)",
+          "battery_soc_entity": "Battery state of charge",
+          "battery_power_entity": "Battery power",
+          "battery_power_invert": "Invert battery power sign",
+          "grid_export_entity": "Grid export power",
+          "grid_export_invert": "Invert grid sign",
+          "car_charger_entity": "EV charger power (optional)",
+          "max_charge_w": "Maximum charge limit",
+          "capacity_kwh": "Battery capacity",
+          "house_kw": "Average house consumption",
+          "safety_factor": "Safety factor",
+          "reserve_hours": "Reserve hours before sunset",
+          "min_step_w": "Minimum step",
+          "car_threshold_w": "Car charging threshold",
+          "battery_interval_s": "Check interval",
+          "show_panel": "Show the page in the sidebar",
+          "pv_power_entity": "PV power (for the gain)",
+          "house_load_entity": "House load power (for the gain)",
+          "export_limit_kw": "Grid export limit (for the gain)",
+          "price_entity": "Export price entity (for the gain)",
+          "price": "Export price per kWh (for the gain)"
+        },
+        "data_description": {
+          "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
+          "battery_soc_entity": "Sensor in %.",
+          "battery_power_entity": "Positive while charging (tick invert otherwise).",
+          "grid_export_entity": "Positive when sending to the grid (tick invert otherwise).",
+          "car_charger_entity": "Power of the charger or its meter; above the car threshold it counts as consumption.",
+          "max_charge_w": "Empty = the max of the entity.",
+          "safety_factor": "Remaining P10 forecast must cover the missing battery energy times this.",
+          "reserve_hours": "Charge at full power when sunset is closer than this.",
+          "min_step_w": "The limit only changes by at least this (or to 0 / max).",
+          "price": "Used when no entity is chosen."
+        }
+      },
+      "forecast": {
+        "title": "Settings",
         "description": "Changes are applied immediately; planes of panels are edited on the integration page.",
         "data": {
           "location": "Location",
@@ -175,6 +221,64 @@
       },
       "calibration_factor": {
         "name": "Calibration factor"
+      },
+      "battery_target_limit": {
+        "name": "Charge limit target"
+      },
+      "optimization_gain_power": {
+        "name": "Optimisation gain power"
+      },
+      "optimization_gain_energy": {
+        "name": "Optimisation gain energy"
+      },
+      "optimization_gain_today": {
+        "name": "Optimisation gain today"
+      },
+      "optimization_gain_month": {
+        "name": "Optimisation gain this month"
+      },
+      "optimization_gain_money_today": {
+        "name": "Optimisation gain today (money)"
+      },
+      "optimization_gain_money_month": {
+        "name": "Optimisation gain this month (money)"
+      },
+      "optimization_gain_money_total": {
+        "name": "Optimisation gain total (money)"
+      },
+      "battery_optimization_status": {
+        "name": "Battery optimisation status",
+        "state": {
+          "off": "Off",
+          "night": "Night (full power)",
+          "delaying": "Delaying the charge",
+          "charging_max": "Charging at full power"
+        }
+      },
+      "battery_optimization_reason": {
+        "name": "Battery optimisation reason",
+        "state": {
+          "switched_off": "Switched off",
+          "night": "Sun below horizon",
+          "missing_data": "Missing data",
+          "forecast_below_threshold": "Forecast below threshold",
+          "sunset_soon": "Sunset too close",
+          "forecast_insufficient": "Not enough production left",
+          "ok": "Enough production left"
+        }
+      }
+    },
+    "switch": {
+      "battery_optimization": {
+        "name": "Battery optimisation"
+      }
+    },
+    "number": {
+      "export_threshold_w": {
+        "name": "Export threshold"
+      },
+      "forecast_threshold_kwh": {
+        "name": "Daily forecast threshold"
       }
     }
   },

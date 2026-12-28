@@ -82,3 +82,63 @@ CALIBRATION_MAX: Final = 1.5
 STORAGE_VERSION: Final = 1
 
 SERVICE_UPDATE: Final = "update_forecast"
+
+# Battery charge optimisation (all optional; enabled when a charge limit entity is set)
+CONF_BAT_LIMIT_ENTITY: Final = "charge_limit_entity"
+CONF_BAT_SOC_ENTITY: Final = "battery_soc_entity"
+CONF_BAT_POWER_ENTITY: Final = "battery_power_entity"
+CONF_BAT_POWER_INVERT: Final = "battery_power_invert"
+CONF_EXPORT_ENTITY: Final = "grid_export_entity"
+CONF_EXPORT_INVERT: Final = "grid_export_invert"
+CONF_CAR_ENTITY: Final = "car_charger_entity"
+CONF_PV_POWER_ENTITY: Final = "pv_power_entity"
+CONF_LOAD_ENTITY: Final = "house_load_entity"
+CONF_EXPORT_LIMIT_KW: Final = "export_limit_kw"
+CONF_PRICE_ENTITY: Final = "price_entity"
+CONF_PRICE: Final = "price"
+CONF_MAX_CHARGE_W: Final = "max_charge_w"
+CONF_CAPACITY_KWH: Final = "capacity_kwh"
+CONF_HOUSE_KW: Final = "house_kw"
+CONF_SAFETY_FACTOR: Final = "safety_factor"
+CONF_RESERVE_HOURS: Final = "reserve_hours"
+CONF_MIN_STEP_W: Final = "min_step_w"
+CONF_CAR_THRESHOLD_W: Final = "car_threshold_w"
+CONF_BAT_INTERVAL: Final = "battery_interval_s"
+CONF_SHOW_PANEL: Final = "show_panel"
+
+DEFAULT_CAPACITY_KWH: Final = 20.0
+DEFAULT_HOUSE_KW: Final = 0.8
+DEFAULT_SAFETY_FACTOR: Final = 1.5
+DEFAULT_RESERVE_HOURS: Final = 2.5
+DEFAULT_MIN_STEP_W: Final = 300
+DEFAULT_CAR_THRESHOLD_W: Final = 300
+DEFAULT_EXPORT_THRESHOLD_W: Final = 5000
+DEFAULT_FORECAST_THRESHOLD_KWH: Final = 40
+DEFAULT_BAT_INTERVAL: Final = 120
+
+BATTERY_KEYS: Final = (
+    CONF_BAT_LIMIT_ENTITY,
+    CONF_BAT_SOC_ENTITY,
+    CONF_BAT_POWER_ENTITY,
+    CONF_BAT_POWER_INVERT,
+    CONF_EXPORT_ENTITY,
+    CONF_EXPORT_INVERT,
+    CONF_CAR_ENTITY,
+    CONF_PV_POWER_ENTITY,
+    CONF_LOAD_ENTITY,
+    CONF_EXPORT_LIMIT_KW,
+    CONF_PRICE_ENTITY,
+    CONF_PRICE,
+    CONF_MAX_CHARGE_W,
+    CONF_CAPACITY_KWH,
+    CONF_HOUSE_KW,
+    CONF_SAFETY_FACTOR,
+    CONF_RESERVE_HOURS,
+    CONF_MIN_STEP_W,
+    CONF_CAR_THRESHOLD_W,
+    CONF_BAT_INTERVAL,
+    CONF_SHOW_PANEL,
+)
+
+PANEL_URL: Final = "optimizare-baterie"
+STATIC_URL: Final = "/solar_forecast_free_static"

@@ -63,6 +63,10 @@ async def test_options_flow_can_remove_a_limit(hass: HomeAssistant, mock_api) ->
     assert entry.runtime_data.limit == 7.2
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "forecast"}
+    )
     assert result["type"] is FlowResultType.FORM
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],

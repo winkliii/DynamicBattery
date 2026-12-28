@@ -22,26 +22,55 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    BATTERY_KEYS,
     CONF_ALBEDO,
     CONF_AZIMUTH,
+    CONF_BAT_INTERVAL,
+    CONF_BAT_LIMIT_ENTITY,
+    CONF_BAT_POWER_ENTITY,
+    CONF_BAT_POWER_INVERT,
+    CONF_BAT_SOC_ENTITY,
     CONF_CALIBRATION_SENSOR,
+    CONF_CAPACITY_KWH,
+    CONF_CAR_ENTITY,
+    CONF_CAR_THRESHOLD_W,
     CONF_ENSEMBLE_MODELS,
+    CONF_EXPORT_ENTITY,
+    CONF_EXPORT_INVERT,
+    CONF_EXPORT_LIMIT_KW,
     CONF_FORECAST_DAYS,
+    CONF_HOUSE_KW,
     CONF_INVERTER_KW,
     CONF_KWP,
+    CONF_LOAD_ENTITY,
     CONF_LOCATION,
     CONF_LOSSES,
     CONF_MAX_AC_KW,
+    CONF_MAX_CHARGE_W,
+    CONF_MIN_STEP_W,
     CONF_NAME,
+    CONF_PRICE,
+    CONF_PRICE_ENTITY,
+    CONF_PV_POWER_ENTITY,
+    CONF_RESERVE_HOURS,
+    CONF_SAFETY_FACTOR,
+    CONF_SHOW_PANEL,
     CONF_TEMP_COEFF,
     CONF_TILT,
     CONF_UPDATE_MINUTES,
     DEFAULT_ALBEDO,
     DEFAULT_AZIMUTH,
+    DEFAULT_BAT_INTERVAL,
+    DEFAULT_CAPACITY_KWH,
+    DEFAULT_CAR_THRESHOLD_W,
     DEFAULT_ENSEMBLE_MODELS,
     DEFAULT_FORECAST_DAYS,
+    DEFAULT_HOUSE_KW,
     DEFAULT_KWP,
     DEFAULT_LOSSES,
+    DEFAULT_MIN_STEP_W,
+    DEFAULT_RESERVE_HOURS,
+    DEFAULT_SAFETY_FACTOR,
     DEFAULT_TEMP_COEFF,
     DEFAULT_TILT,
     DEFAULT_UPDATE_MINUTES,
@@ -52,7 +81,7 @@ from .const import (
     NAME,
     SUBENTRY_TYPE_PLANE,
 )
-from .coordinator import entry_settings
+from .coordinator import OPTION_KEYS, entry_settings
 
 
 def _number(
@@ -79,6 +108,51 @@ SYSTEM_FIELDS = {
     vol.Optional(CONF_INVERTER_KW): _number(0.1, 10000, 0.1, "kW"),
     vol.Optional(CONF_MAX_AC_KW): _number(0.1, 10000, 0.1, "kW"),
     vol.Required(CONF_LOSSES, default=DEFAULT_LOSSES): _number(0, 50, 0.5, "%"),
+}
+
+
+def _entity(domain: str | list[str], device_class: str | None = None) -> selector.EntitySelector:
+    config = selector.EntitySelectorConfig(domain=domain)
+    if device_class:
+        config["device_class"] = device_class
+    return selector.EntitySelector(config)
+
+
+BATTERY_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_BAT_LIMIT_ENTITY): _entity("number"),
+        vol.Optional(CONF_BAT_SOC_ENTITY): _entity("sensor", "battery"),
+        vol.Optional(CONF_BAT_POWER_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_BAT_POWER_INVERT): selector.BooleanSelector(),
+        vol.Optional(CONF_EXPORT_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_EXPORT_INVERT): selector.BooleanSelector(),
+        vol.Optional(CONF_CAR_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_MAX_CHARGE_W): _number(0, 100000, 100, "W"),
+        vol.Optional(CONF_CAPACITY_KWH): _number(0.5, 2000, 0.1, "kWh"),
+        vol.Optional(CONF_HOUSE_KW): _number(0, 100, 0.1, "kW"),
+        vol.Optional(CONF_SAFETY_FACTOR): _number(1, 5, 0.1),
+        vol.Optional(CONF_RESERVE_HOURS): _number(0, 12, 0.5, "h"),
+        vol.Optional(CONF_MIN_STEP_W): _number(0, 5000, 50, "W"),
+        vol.Optional(CONF_CAR_THRESHOLD_W): _number(0, 22000, 50, "W"),
+        vol.Optional(CONF_BAT_INTERVAL): _number(30, 900, 10, "s"),
+        vol.Optional(CONF_SHOW_PANEL): selector.BooleanSelector(),
+        vol.Optional(CONF_PV_POWER_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_LOAD_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_EXPORT_LIMIT_KW): _number(0, 10000, 0.1, "kW"),
+        vol.Optional(CONF_PRICE_ENTITY): _entity(["input_number", "sensor", "number"]),
+        vol.Optional(CONF_PRICE): _number(0, 100, 0.001),
+    }
+)
+
+BATTERY_DEFAULTS = {
+    CONF_CAPACITY_KWH: DEFAULT_CAPACITY_KWH,
+    CONF_HOUSE_KW: DEFAULT_HOUSE_KW,
+    CONF_SAFETY_FACTOR: DEFAULT_SAFETY_FACTOR,
+    CONF_RESERVE_HOURS: DEFAULT_RESERVE_HOURS,
+    CONF_MIN_STEP_W: DEFAULT_MIN_STEP_W,
+    CONF_CAR_THRESHOLD_W: DEFAULT_CAR_THRESHOLD_W,
+    CONF_BAT_INTERVAL: DEFAULT_BAT_INTERVAL,
+    CONF_SHOW_PANEL: True,
 }
 
 
@@ -178,7 +252,13 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
     """Location, model and calibration settings."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Manage the options."""
+        """Choose what to change."""
+        return self.async_show_menu(step_id="init", menu_options=["forecast", "battery"])
+
+    async def async_step_forecast(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Forecast settings."""
         current = entry_settings(self.config_entry)
         errors: dict[str, str] = {}
         if user_input is not None:
@@ -193,6 +273,9 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
             }
             if user_input.get(CONF_CALIBRATION_SENSOR):
                 data[CONF_CALIBRATION_SENSOR] = user_input[CONF_CALIBRATION_SENSOR]
+            for key in BATTERY_KEYS:
+                if current.get(key) not in (None, ""):
+                    data[key] = current[key]
             return self.async_create_entry(title="", data=data)
 
         schema = vol.Schema(
@@ -234,9 +317,36 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
             if current.get(key) not in (None, ""):
                 suggested[key] = current[key]
         return self.async_show_form(
-            step_id="init",
+            step_id="forecast",
             data_schema=self.add_suggested_values_to_schema(schema, suggested),
             errors=errors,
+        )
+
+    async def async_step_battery(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Battery charge optimisation: entities and parameters."""
+        current = entry_settings(self.config_entry)
+        if user_input is not None:
+            data = {k: v for k, v in current.items() if k in OPTION_KEYS and k not in BATTERY_KEYS}
+            for key in BATTERY_KEYS:
+                value = user_input.get(key)
+                if value not in (None, ""):
+                    data[key] = value
+            return self.async_create_entry(title="", data=data)
+        return self.async_show_form(
+            step_id="battery",
+            data_schema=self.add_suggested_values_to_schema(
+                BATTERY_SCHEMA,
+                {
+                    **BATTERY_DEFAULTS,
+                    **{
+                        k: v
+                        for k, v in current.items()
+                        if k in BATTERY_KEYS and v not in (None, "")
+                    },
+                },
+            ),
         )
 
 

@@ -1,13 +1,23 @@
 {
   "domain": "solar_forecast_free",
   "name": "Solar Forecast Free",
-  "after_dependencies": ["recorder"],
-  "codeowners": ["@winkliii"],
+  "after_dependencies": [
+    "recorder"
+  ],
+  "codeowners": [
+    "@winkliii"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/winkliii/DinamicBattery",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/winkliii/DinamicBattery/issues",
   "requirements": [],
-  "version": "0.1.0"
+  "version": "0.2.0"
 }

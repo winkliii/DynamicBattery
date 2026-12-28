@@ -1,28 +1,111 @@
 {
   "entity": {
     "sensor": {
-      "forecast_today": { "default": "mdi:solar-power-variant" },
-      "forecast_tomorrow": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_day_3": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_day_4": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_day_5": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_day_6": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_day_7": { "default": "mdi:solar-power-variant-outline" },
-      "forecast_remaining_today": { "default": "mdi:solar-power-variant" },
-      "forecast_this_hour": { "default": "mdi:solar-power" },
-      "forecast_next_hour": { "default": "mdi:solar-power" },
-      "power_now": { "default": "mdi:solar-power" },
-      "power_in_30_minutes": { "default": "mdi:solar-power" },
-      "power_in_1_hour": { "default": "mdi:solar-power" },
-      "peak_forecast_today": { "default": "mdi:solar-power" },
-      "peak_time_today": { "default": "mdi:clock-outline" },
-      "peak_forecast_tomorrow": { "default": "mdi:solar-power" },
-      "peak_time_tomorrow": { "default": "mdi:clock-outline" },
-      "api_last_polled": { "default": "mdi:clock-check-outline" },
-      "calibration_factor": { "default": "mdi:tune-variant" }
+      "forecast_today": {
+        "default": "mdi:solar-power-variant"
+      },
+      "forecast_tomorrow": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_day_3": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_day_4": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_day_5": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_day_6": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_day_7": {
+        "default": "mdi:solar-power-variant-outline"
+      },
+      "forecast_remaining_today": {
+        "default": "mdi:solar-power-variant"
+      },
+      "forecast_this_hour": {
+        "default": "mdi:solar-power"
+      },
+      "forecast_next_hour": {
+        "default": "mdi:solar-power"
+      },
+      "power_now": {
+        "default": "mdi:solar-power"
+      },
+      "power_in_30_minutes": {
+        "default": "mdi:solar-power"
+      },
+      "power_in_1_hour": {
+        "default": "mdi:solar-power"
+      },
+      "peak_forecast_today": {
+        "default": "mdi:solar-power"
+      },
+      "peak_time_today": {
+        "default": "mdi:clock-outline"
+      },
+      "peak_forecast_tomorrow": {
+        "default": "mdi:solar-power"
+      },
+      "peak_time_tomorrow": {
+        "default": "mdi:clock-outline"
+      },
+      "api_last_polled": {
+        "default": "mdi:clock-check-outline"
+      },
+      "calibration_factor": {
+        "default": "mdi:tune-variant"
+      },
+      "battery_optimization_status": {
+        "default": "mdi:battery-sync"
+      },
+      "battery_optimization_reason": {
+        "default": "mdi:information-outline"
+      },
+      "battery_target_limit": {
+        "default": "mdi:speedometer"
+      },
+      "optimization_gain_power": {
+        "default": "mdi:cash-plus"
+      },
+      "optimization_gain_energy": {
+        "default": "mdi:cash-plus"
+      },
+      "optimization_gain_today": {
+        "default": "mdi:cash-plus"
+      },
+      "optimization_gain_month": {
+        "default": "mdi:cash-plus"
+      },
+      "optimization_gain_money_today": {
+        "default": "mdi:cash"
+      },
+      "optimization_gain_money_month": {
+        "default": "mdi:cash"
+      },
+      "optimization_gain_money_total": {
+        "default": "mdi:cash-multiple"
+      }
+    },
+    "switch": {
+      "battery_optimization": {
+        "default": "mdi:battery-sync"
+      }
+    },
+    "number": {
+      "export_threshold_w": {
+        "default": "mdi:transmission-tower-export"
+      },
+      "forecast_threshold_kwh": {
+        "default": "mdi:weather-sunny"
+      }
     }
   },
   "services": {
-    "update_forecast": { "service": "mdi:refresh" }
+    "update_forecast": {
+      "service": "mdi:refresh"
+    }
   }
 }

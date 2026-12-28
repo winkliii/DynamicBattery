@@ -1,0 +1,253 @@
+"""The battery optimisation running in Home Assistant."""
+
+from datetime import timedelta
+
+import pytest
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant import config_entries
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from custom_components.solar_forecast_free.const import DOMAIN
+
+from .conftest import NOW, entry_kwargs
+
+LIMIT = "number.inverter_maximum_charging_power"
+BATTERY = {
+    "charge_limit_entity": LIMIT,
+    "battery_soc_entity": "sensor.soc",
+    "battery_power_entity": "sensor.battery_power",
+    "grid_export_entity": "sensor.feed_in",
+    "car_charger_entity": "sensor.car",
+    "pv_power_entity": "sensor.pv",
+    "house_load_entity": "sensor.load",
+    "export_limit_kw": 7.2,
+    "price": 0.745,
+    "capacity_kwh": 20,
+}
+
+
+@pytest.fixture(autouse=True)
+def _frozen(freezer: FrozenDateTimeFactory) -> None:
+    freezer.move_to(NOW)
+
+
+@pytest.fixture
+def calls(hass: HomeAssistant) -> list[ServiceCall]:
+    """A fake inverter number entity that remembers what it was set to."""
+    seen: list[ServiceCall] = []
+
+    async def set_value(call: ServiceCall) -> None:
+        seen.append(call)
+        attrs = dict(hass.states.get(LIMIT).attributes)
+        hass.states.async_set(LIMIT, str(call.data["value"]), attrs)
+
+    hass.data["test_set_value"] = set_value
+    hass.states.async_set(
+        LIMIT, "7500", {"min": 0, "max": 7500, "step": 1, "unit_of_measurement": "W"}
+    )
+    hass.states.async_set("sensor.soc", "50", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.battery_power", "1.0", {"unit_of_measurement": "kW"})
+    hass.states.async_set("sensor.feed_in", "6200", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.car", "0", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.pv", "9500", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.load", "900", {"unit_of_measurement": "W"})
+    return seen
+
+
+def _eid(hass: HomeAssistant, entry, domain: str, key: str) -> str:
+    eid = er.async_get(hass).async_get_entity_id(domain, DOMAIN, f"{entry.entry_id}_{key}")
+    assert eid, key
+    return eid
+
+
+async def _setup(hass: HomeAssistant, **extra) -> MockConfigEntry:
+    kwargs = entry_kwargs()
+    kwargs["options"] = {**kwargs["data"], **BATTERY, **extra}
+    entry = MockConfigEntry(**kwargs)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    _fake_inverter(hass)
+    return entry
+
+
+def _fake_inverter(hass: HomeAssistant) -> None:
+    """The real number component registers number.set_value; replace it for the inverter."""
+    real = hass.services._services["number"]["set_value"]  # noqa: SLF001
+    fake = hass.data["test_set_value"]
+
+    async def route(call: ServiceCall) -> None:
+        ids = call.data.get("entity_id")
+        ids = [ids] if isinstance(ids, str) else list(ids or [])
+        if LIMIT in ids:
+            await fake(call)
+        else:
+            await hass.services.async_call(
+                "number", "set_value_real", dict(call.data), blocking=True
+            )
+
+    hass.services.async_register("number", "set_value_real", real.job.target, schema=real.schema)
+    hass.services.async_register("number", "set_value", route)
+
+
+async def test_switch_starts_and_stops_optimisation(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass, forecast_days=7)
+    switch = _eid(hass, entry, "switch", "battery_optimization")
+    status = _eid(hass, entry, "sensor", "battery_optimization_status")
+    assert hass.states.get(switch).state == "off"  # off after install
+    assert calls == []  # nothing changed while off (already at max)
+
+    # A clear June day with 10 kWp is far above the 40 kWh threshold? Lower it.
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _eid(hass, entry, "number", "forecast_threshold_kwh"), "value": 20},
+        blocking=True,
+    )
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch).state == "on"
+    st = hass.states.get(status)
+    assert st.state == "delaying", st.attributes
+    assert hass.states.get(LIMIT).state == "2200"  # 1 kW + 6.2 kW - 5 kW
+
+    # export drops: the next tick lowers the limit to 0
+    hass.states.async_set("sensor.feed_in", "3000", {"unit_of_measurement": "W"})
+    async_fire_time_changed(hass, NOW + timedelta(minutes=2, seconds=1))
+    await hass.async_block_till_done()
+    assert hass.states.get(LIMIT).state == "0"
+
+    await hass.services.async_call("switch", "turn_off", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(LIMIT).state == "7500"
+    assert hass.states.get(status).state == "off"
+
+
+async def test_low_forecast_keeps_full_charge(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass)
+    switch = _eid(hass, entry, "switch", "battery_optimization")
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _eid(hass, entry, "number", "forecast_threshold_kwh"), "value": 400},
+        blocking=True,
+    )
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    await hass.async_block_till_done()
+    reason = hass.states.get(_eid(hass, entry, "sensor", "battery_optimization_reason"))
+    assert reason.state == "forecast_below_threshold"
+    assert hass.states.get(LIMIT).state == "7500"
+
+
+async def test_gain_is_integrated(
+    hass: HomeAssistant, mock_api, calls, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = await _setup(hass)
+    switch = _eid(hass, entry, "switch", "battery_optimization")
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch}, blocking=True)
+    for _ in range(121):  # one hour in 30 s steps
+        freezer.tick(timedelta(seconds=30))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    power = hass.states.get(_eid(hass, entry, "sensor", "optimization_gain_power"))
+    assert float(power.state) == 1000  # min(1000 W charging, 9500 - 8100)
+    energy = float(hass.states.get(_eid(hass, entry, "sensor", "optimization_gain_energy")).state)
+    assert energy == pytest.approx(1.0, abs=0.02)
+    money = float(
+        hass.states.get(_eid(hass, entry, "sensor", "optimization_gain_money_today")).state
+    )
+    assert money == pytest.approx(0.745, abs=0.02)
+
+
+async def test_unload_restores_full_charge(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass)
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _eid(hass, entry, "number", "forecast_threshold_kwh"), "value": 20},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": _eid(hass, entry, "switch", "battery_optimization")},
+        blocking=True,
+    )
+    assert hass.states.get(LIMIT).state == "2200"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert hass.states.get(LIMIT).state == "7500"
+
+
+async def test_kw_number_entity(hass: HomeAssistant, mock_api, calls) -> None:
+    hass.states.async_set(
+        LIMIT, "5.0", {"min": 0, "max": 5.0, "step": 0.1, "unit_of_measurement": "kW"}
+    )
+    entry = await _setup(hass)
+    await hass.services.async_call(
+        "number",
+        "set_value",
+        {"entity_id": _eid(hass, entry, "number", "forecast_threshold_kwh"), "value": 20},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": _eid(hass, entry, "switch", "battery_optimization")},
+        blocking=True,
+    )
+    assert calls[-1].data["value"] == pytest.approx(2.2)  # W -> kW
+
+
+async def test_websocket_info_and_save(
+    hass: HomeAssistant, hass_ws_client, mock_api, calls
+) -> None:
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": f"{DOMAIN}/info"})
+    res = await client.receive_json()
+    assert res["success"]
+    info = res["result"]["entries"][0]
+    assert info["battery"]["limit_entity"] == LIMIT
+    assert info["entities"]["battery_optimization"].startswith("switch.")
+    assert info["settings"]["capacity_kwh"] == 20
+
+    await client.send_json(
+        {
+            "id": 2,
+            "type": f"{DOMAIN}/save_battery",
+            "entry_id": entry.entry_id,
+            "settings": {**BATTERY, "capacity_kwh": 15},
+        }
+    )
+    res = await client.receive_json()
+    assert res["success"]
+    await hass.async_block_till_done()
+    assert entry.options["capacity_kwh"] == 15
+    assert entry.options["losses"] == 10.0  # forecast settings kept
+
+
+async def test_options_battery_step(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = MockConfigEntry(**entry_kwargs())
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.optimizer is None
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "battery"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.options.async_configure(result["flow_id"], BATTERY)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert entry.runtime_data.optimizer is not None
+    assert entry.runtime_data.limit == 8.8  # forecast settings kept
+
+
+assert config_entries  # imported for type hints in older HA
