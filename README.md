@@ -36,7 +36,7 @@ PV model runs locally inside Home Assistant.
 ## Installation (HACS)
 
 1. In HACS, open **⋮ → Custom repositories**, add
-   `https://github.com/DinamicBattery/ha-solar-forecast-free` with the type
+   `https://github.com/winkliii/DinamicBattery` with the type
    **Integration**, then click **Download**.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration → Solar Forecast Free**.

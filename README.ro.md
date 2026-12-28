@@ -39,7 +39,7 @@ Home Assistant.
 ## Instalare (HACS)
 
 1. În HACS: **⋮ → Custom repositories**. Adaugă
-   `https://github.com/DinamicBattery/ha-solar-forecast-free`, alege tipul
+   `https://github.com/winkliii/DinamicBattery`, alege tipul
    **Integration**, apoi apasă **Download**.
 2. Repornește Home Assistant.
 3. Mergi la **Setări → Dispozitive și servicii → Adaugă integrare → Solar Forecast Free**.
