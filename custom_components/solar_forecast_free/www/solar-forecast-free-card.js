@@ -809,7 +809,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         const svc = Object.keys(this._hass.services?.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort();
         selector = { select: { multiple: true, mode: "list", options: svc.map((s) => ({ value: s, label: this._hass.states[`notify.${s.slice(11)}`]?.attributes?.friendly_name || s.slice(11) })) } };
         if (!Array.isArray(this._form[key])) this._form[key] = this._form[key] ? [String(this._form[key])] : [];
-        if (!svc.length) { host.innerHTML = `<div class="m">${esc(t.f[key][0])}: ${esc(t.apNoPhones)}</div>`; return; }
+        if (!svc.length) { host.innerHTML = `<div class="m">${esc(t.f[key][0])}: ${esc(t.f.apNoPhones)}</div>`; return; }
       }
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
@@ -828,15 +828,15 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       }
       if (key === "approve_notify") {
         const b = document.createElement("div");
-        b.innerHTML = `<button class="btn" type="button">${esc(t.apTest)}</button> <span class="m"></span>`;
+        b.innerHTML = `<button class="btn" type="button">${esc(t.f.apTest)}</button> <span class="m"></span>`;
         const btn = b.querySelector("button"), m = b.querySelector("span");
         btn.addEventListener("click", async () => {
           const list = this._form.approve_notify || [];
-          if (!list.length) { m.textContent = t.apNone; return; }
+          if (!list.length) { m.textContent = t.f.apNone; return; }
           btn.disabled = true;
           try {
             const r = await this._hass.callWS({ type: "solar_forecast_free/approve_test", entry_id: this._entry.entry_id, services: list });
-            m.textContent = t.apSent.replace("{n}", r.sent);
+            m.textContent = t.f.apSent.replace("{n}", r.sent);
           } catch (e) { m.textContent = String(e.message || e); }
           btn.disabled = false;
         });
