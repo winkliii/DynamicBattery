@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -23,11 +24,13 @@ from .battery import (
     BatteryParams,
     SimPeriod,
     SimResult,
+    auto_threshold_kwh,
     decide,
     gain_power_w,
     next_morning_soc,
     recommend,
     simulate_day,
+    time_to_full_h,
 )
 from .const import (
     CONF_BAT_INTERVAL,
@@ -109,7 +112,9 @@ class BatteryOptimizer:
         )
         self.enabled = False
         self.export_threshold_w = float(DEFAULT_EXPORT_THRESHOLD_W)
-        self.forecast_threshold_kwh = float(DEFAULT_FORECAST_THRESHOLD_KWH)
+        self.forecast_threshold_kwh = float(DEFAULT_FORECAST_THRESHOLD_KWH)  # manual value
+        self.auto_threshold = True
+        self.calc_threshold_kwh: float | None = None  # recommended for today
         self.decision: BatteryDecision | None = None
         self.last_set: tuple[datetime, float] | None = None
         self.last_error: str | None = None
@@ -149,8 +154,15 @@ class BatteryOptimizer:
             min_step_w=float(c.get(CONF_MIN_STEP_W, DEFAULT_MIN_STEP_W)),
             car_threshold_w=float(c.get(CONF_CAR_THRESHOLD_W, DEFAULT_CAR_THRESHOLD_W)),
             export_threshold_w=self.export_threshold_w,
-            forecast_threshold_kwh=self.forecast_threshold_kwh,
+            forecast_threshold_kwh=self.effective_threshold_kwh,
         )
+
+    @property
+    def effective_threshold_kwh(self) -> float:
+        """Daily forecast threshold in use: calculated (automatic) or manual."""
+        if self.auto_threshold and self.calc_threshold_kwh is not None:
+            return self.calc_threshold_kwh
+        return self.forecast_threshold_kwh
 
     async def async_start(self) -> None:
         """Load saved state and start the timers."""
@@ -165,6 +177,7 @@ class BatteryOptimizer:
         self._day = saved.get("day", "")
         self._month = saved.get("month", "")
         self._notified_day = saved.get("notified_day", "")
+        self.auto_threshold = bool(saved.get("auto_threshold", True))
         interval = timedelta(seconds=int(self.cfg.get(CONF_BAT_INTERVAL, DEFAULT_BAT_INTERVAL)))
         self._unsub.append(async_track_time_interval(self.hass, self._tick_timer, interval))
         self._unsub.append(async_track_time_interval(self.hass, self._gain_timer, GAIN_TICK))
@@ -202,6 +215,7 @@ class BatteryOptimizer:
                 "day": self._day,
                 "month": self._month,
                 "notified_day": self._notified_day,
+                "auto_threshold": self.auto_threshold,
             }
         )
 
@@ -217,7 +231,15 @@ class BatteryOptimizer:
         if key == "export_threshold_w":
             self.export_threshold_w = float(value)
         else:
+            # a value typed by hand means manual mode
             self.forecast_threshold_kwh = float(value)
+            self.auto_threshold = False
+        await self._save()
+        await self.async_tick()
+
+    async def async_set_auto_threshold(self, auto: bool) -> None:
+        """Calculate the daily threshold automatically, or use the manual value."""
+        self.auto_threshold = auto
         await self._save()
         await self.async_tick()
 
@@ -272,6 +294,23 @@ class BatteryOptimizer:
             hours_to_sunset=(sunset - now).total_seconds() / 3600,
         )
 
+    def live_charge(self) -> dict[str, Any]:
+        """Charging power now and the time until 100 % at that power."""
+        st = self.hass.states.get
+        c = self.cfg
+        soc = _float(st(c.get(CONF_BAT_SOC_ENTITY) or ""))
+        power = power_w(st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT)))
+        charge = max(power, 0.0) if power is not None else None
+        hours = time_to_full_h(soc, charge, self.params.capacity_kwh)
+        return {
+            "soc": soc,
+            "charge_w": charge,
+            "time_to_full_min": None if hours is None else round(hours * 60),
+            "full_at": None
+            if hours is None
+            else (dt_util.utcnow() + timedelta(hours=hours)).replace(microsecond=0).isoformat(),
+        }
+
     def _car_and_extra_w(self) -> float | None:
         """EV charger plus the extra big loads, counted as consumption until sunset."""
         st = self.hass.states.get
@@ -290,6 +329,10 @@ class BatteryOptimizer:
 
     async def async_tick(self, restore: bool = False) -> None:
         """Run the decision and change the limit if needed."""
+        try:
+            self.calc_threshold_kwh = self._day_threshold(dt_util.now().date())
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Daily threshold calculation failed")
         try:
             decision = decide(self.inputs(restore), self.params)
         except Exception as err:  # noqa: BLE001 - a bad sensor must not kill the loop
@@ -316,6 +359,39 @@ class BatteryOptimizer:
         ]
         return min(values) if values else None
 
+    def _day_periods(self, date: Any) -> list[SimPeriod] | None:
+        """The whole day's forecast (from midnight), None if not covered."""
+        data = getattr(self.coordinator, "data", None)
+        if data is None or data.first is None or data.last is None:
+            return None
+        day_start = dt_util.as_utc(dt_util.start_of_local_day(date))
+        day_end = dt_util.as_utc(dt_util.start_of_local_day(date + timedelta(days=1)))
+        if data.first > day_start or data.last < day_end:
+            return None
+        factor = data.factor or 1.0
+        return [
+            SimPeriod(
+                start_h=(max(per.start, day_start) - day_start).total_seconds() / 3600,
+                hours=hours,
+                pv_kw=per.raw * factor,
+                p10_kw=per.p10,
+            )
+            for per, hours in data._iter(day_start, day_end)  # noqa: SLF001
+        ]
+
+    def _day_threshold(self, date: Any) -> float | None:
+        """Recommended daily threshold for a day, from its forecast shape and the system."""
+        periods = self._day_periods(date)
+        if not periods:
+            return None
+        export = self.cfg.get(CONF_EXPORT_LIMIT_KW)
+        return auto_threshold_kwh(
+            periods,
+            self.params,
+            self._out_limit_kw(),
+            float(export) if export not in (None, "") else None,
+        )
+
     def compute_recommendation(self) -> dict[str, Any]:
         """Simulate today (from now) and the next days with and without the optimisation."""
         data = getattr(self.coordinator, "data", None)
@@ -331,6 +407,7 @@ class BatteryOptimizer:
         soc = _float(self.hass.states.get(self.cfg.get(CONF_BAT_SOC_ENTITY) or ""))
         start_soc = DEFAULT_START_SOC if soc is None else soc
         results: list[SimResult | None] = []
+        today_full: str | None = None
         days: list[dict[str, Any]] = []
         for offset in range(REC_DAYS):
             date = today + timedelta(days=offset)
@@ -352,9 +429,14 @@ class BatteryOptimizer:
                 )
                 for per, hours in data._iter(begin, day_end)  # noqa: SLF001
             ]
+            par_day = par
+            if self.auto_threshold:
+                thr = self.calc_threshold_kwh if offset == 0 else self._day_threshold(date)
+                if thr is not None:
+                    par_day = replace(par, forecast_threshold_kwh=thr)
             res = simulate_day(
                 periods,
-                par,
+                par_day,
                 out_kw,
                 export_kw,
                 start_soc,
@@ -362,6 +444,11 @@ class BatteryOptimizer:
                 data.energy(day_start, day_end) if data.first <= day_start else 0.0,
             )
             results.append(res)
+            if offset == 0:
+                full_h = res.full_h_optimised if self.enabled else res.full_h_normal
+                today_full = (
+                    None if full_h is None else (begin + timedelta(hours=full_h)).isoformat()
+                )
             days.append(
                 {
                     "date": date.isoformat(),
@@ -372,6 +459,7 @@ class BatteryOptimizer:
                     "soc_end_without": round(res.soc_end_normal),
                     "soc_end_with": round(res.soc_end_optimised),
                     "delayed_hours": round(res.delayed_hours, 2),
+                    "threshold_kwh": par_day.forecast_threshold_kwh,
                 }
             )
             daylight = (sunset - sunrise).total_seconds() / 3600 if sunrise is not None else 12.0
@@ -385,6 +473,7 @@ class BatteryOptimizer:
             "expected_gain_money": round(gain * price, 2),
             "days_worth_it": sum(1 for d in days if d["gain_kwh"] >= 0.5),
             "best_day": max(days, key=lambda d: d["gain_kwh"])["date"] if days else None,
+            "full_at_forecast": today_full,
             "inverter_kw": out_kw,
             "export_limit_kw": export_kw,
             "capacity_kwh": par.capacity_kwh,
@@ -519,12 +608,22 @@ class BatteryOptimizer:
                 "day": self._day,
                 "month": self._month,
                 "notified_day": self._notified_day,
+                "auto_threshold": self.auto_threshold,
             },
             60,
         )
         self._notify()
 
     # ------------------------------------------------------------------ card
+    def threshold_info(self) -> dict[str, Any]:
+        """The daily threshold: mode, value in use, recommended and manual value."""
+        return {
+            "mode": "auto" if self.auto_threshold else "manual",
+            "value_kwh": self.effective_threshold_kwh,
+            "recommended_kwh": self.calc_threshold_kwh,
+            "manual_kwh": self.forecast_threshold_kwh,
+        }
+
     def card_info(self) -> dict[str, Any]:
         """Everything the dashboard card needs."""
         c = self.cfg
@@ -551,4 +650,6 @@ class BatteryOptimizer:
             else {"at": self.last_set[0].isoformat(), "value_w": self.last_set[1]},
             "last_error": self.last_error,
             "recommendation": self.recommendation,
+            "threshold": self.threshold_info(),
+            "live": self.live_charge(),
         }

@@ -20,7 +20,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -42,6 +42,9 @@ ENTITY_KEYS = (
     "optimization_gain_money_month",
     "optimization_gain_money_total",
     "optimization_recommendation",
+    "auto_forecast_threshold",
+    "battery_time_to_full",
+    "battery_full_at",
     "optimization_expected_gain",
 )
 

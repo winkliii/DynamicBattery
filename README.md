@@ -203,6 +203,25 @@ the gain.
 
 It only recommends; it never turns the optimisation on by itself.
 
+### Daily threshold: automatic or manual
+
+On the page, **Daily threshold → Automatic / Manual**
+(`switch.*_calculate_daily_threshold_automatically`). Automatic: every day the
+threshold is the forecast production from which normal charging would start
+to lose energy at the inverter / export limit on *your* system (the day's
+forecast shape scaled until at least 0.5 kWh would be cut, with the battery
+starting at 20 %). Manual: the value you set (typing a value switches to
+manual). The recommended value is always shown next to it, with **Use the
+recommendation**.
+
+### Charging power and time to full
+
+The charge limit is recalculated every *recalculation interval* (30 s …
+15 min, in ⚙ Settings). The battery tile shows the time until 100 % at the
+current charging power, updated live, and otherwise the time the battery will
+be full from the forecast. Sensors: *Time until battery full* (min) and
+*Battery full at (forecast)*.
+
 ### The rules
 
 Every 2 minutes (configurable):
@@ -227,7 +246,7 @@ Every 2 minutes (configurable):
 | Minimum step | 300 W |
 | Car threshold | 300 W |
 | Export threshold (number entity) | 5000 W |
-| Daily forecast threshold (number entity) | 40 kWh |
+| Daily forecast threshold (number entity) | automatic (manual: 40 kWh) |
 
 ### Entities and page
 

@@ -51,8 +51,22 @@ class ThresholdNumber(SolarForecastEntity, NumberEntity):
 
     @property
     def native_value(self) -> float:
-        """Current value."""
+        """Current value (the daily threshold: the one in use, auto or manual)."""
+        if self._key == "forecast_threshold_kwh":
+            return self._opt.effective_threshold_kwh
         return getattr(self._opt, self._key)
+
+    @property
+    def extra_state_attributes(self) -> dict | None:
+        """Mode and recommended value of the daily threshold."""
+        if self._key != "forecast_threshold_kwh":
+            return None
+        info = self._opt.threshold_info()
+        return {
+            "mode": info["mode"],
+            "recommended_kwh": info["recommended_kwh"],
+            "manual_kwh": info["manual_kwh"],
+        }
 
     async def async_set_native_value(self, value: float) -> None:
         """Change the threshold."""

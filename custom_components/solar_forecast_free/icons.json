@@ -93,11 +93,20 @@
       },
       "optimization_expected_gain": {
         "default": "mdi:chart-line"
+      },
+      "battery_time_to_full": {
+        "default": "mdi:battery-clock"
+      },
+      "battery_full_at": {
+        "default": "mdi:battery-check"
       }
     },
     "switch": {
       "battery_optimization": {
         "default": "mdi:battery-sync"
+      },
+      "auto_forecast_threshold": {
+        "default": "mdi:auto-fix"
       }
     },
     "number": {

@@ -282,11 +282,20 @@
       },
       "optimization_expected_gain": {
         "name": "Câștig estimat (următoarele zile)"
+      },
+      "battery_time_to_full": {
+        "name": "Timp până la baterie plină"
+      },
+      "battery_full_at": {
+        "name": "Baterie plină la (prognoză)"
       }
     },
     "switch": {
       "battery_optimization": {
         "name": "Optimizare baterie"
+      },
+      "auto_forecast_threshold": {
+        "name": "Prag zilnic calculat automat"
       }
     },
     "number": {

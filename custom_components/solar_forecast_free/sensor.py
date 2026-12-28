@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower
+from homeassistant.const import EntityCategory, UnitOfEnergy, UnitOfPower, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -414,6 +414,10 @@ def _status_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
     }
 
 
+def _ts(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
+
+
 def _rec_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
     return {k: v for k, v in opt.recommendation.items() if k != "state"}
 
@@ -426,6 +430,19 @@ BATTERY_SENSORS: tuple[BatterySensorDescription, ...] = (
         options=[REC_RECOMMENDED, REC_NOT_NEEDED, REC_NOT_FULL, REC_UNKNOWN],
         value=lambda o: o.recommendation.get("state"),
         attrs=_rec_attrs,
+    ),
+    BatterySensorDescription(
+        key="battery_time_to_full",
+        translation_key="battery_time_to_full",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.MINUTES,
+        value=lambda o: o.live_charge()["time_to_full_min"],
+    ),
+    BatterySensorDescription(
+        key="battery_full_at",
+        translation_key="battery_full_at",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value=lambda o: _ts(o.recommendation.get("full_at_forecast")),
     ),
     BatterySensorDescription(
         key="optimization_expected_gain",

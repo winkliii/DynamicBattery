@@ -218,3 +218,39 @@ def test_battery_would_not_fill() -> None:
 def test_morning_soc() -> None:
     assert next_morning_soc(100, P, 10) == pytest.approx(60)  # 0.8 kW x 10 h of 20 kWh
     assert next_morning_soc(20, P, 12) == 10
+
+
+# ------------------------------------------------------------ threshold + full time
+from custom_components.solar_forecast_free.battery import (  # noqa: E402
+    auto_threshold_kwh,
+    time_to_full_h,
+)
+
+
+def test_auto_threshold_is_where_losses_start() -> None:
+    shape = [SimPeriod(i / 4, 0.25, math.exp(-(((i / 4 - 12.5) / 3.6) ** 2)), 0) for i in range(96)]
+    thr = auto_threshold_kwh(shape, P, 8.8, 7.2)
+    assert thr is not None and 40 < thr < 70
+    total = sum(p.pv_kw * p.hours for p in shape)
+    scale = thr / total
+    below = [SimPeriod(p.start_h, p.hours, p.pv_kw * scale * 0.95, 0) for p in shape]
+    above = [SimPeriod(p.start_h, p.hours, p.pv_kw * scale * 1.05, 0) for p in shape]
+    assert simulate_day(below, P, 8.8, 7.2, 20, 20, 0).lost_normal_kwh < MIN_GAIN_KWH
+    assert simulate_day(above, P, 8.8, 7.2, 20, 20, 0).lost_normal_kwh >= MIN_GAIN_KWH
+    # a short winter day loses earlier than a long summer one
+    winter = [
+        SimPeriod(i / 4, 0.25, math.exp(-(((i / 4 - 12.5) / 2.0) ** 2)), 0) for i in range(96)
+    ]
+    assert auto_threshold_kwh(winter, P, 8.8, 7.2) < thr
+    assert auto_threshold_kwh(shape, P, None, None) is None
+    assert auto_threshold_kwh([SimPeriod(0, 1, 0, 0)], P, 8.8, 7.2) is None
+
+
+def test_full_time() -> None:
+    assert time_to_full_h(50, 5000, 20) == pytest.approx(2.0)
+    assert time_to_full_h(50, 20, 20) is None
+    assert time_to_full_h(None, 5000, 20) is None
+    day = _day(11)
+    r = simulate_day(day, P, 8.8, 7.2, 20, 20.9, _total(day))
+    assert r.full_h_normal is not None and r.full_h_optimised is not None
+    assert r.full_h_optimised > r.full_h_normal  # the delayed battery fills later

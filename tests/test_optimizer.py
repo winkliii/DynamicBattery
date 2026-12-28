@@ -295,3 +295,31 @@ async def test_websocket_detect(hass: HomeAssistant, hass_ws_client, mock_api, c
     res = await client.receive_json()
     assert res["success"]
     assert "found" in res["result"] and "alternatives" in res["result"]
+
+
+async def test_threshold_auto_and_manual(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass)
+    number = _eid(hass, entry, "number", "forecast_threshold_kwh")
+    auto = _eid(hass, entry, "switch", "auto_forecast_threshold")
+    assert hass.states.get(auto).state == "on"
+    st = hass.states.get(number)
+    rec = st.attributes["recommended_kwh"]
+    assert rec is not None and st.attributes["mode"] == "auto"
+    assert float(st.state) == rec
+    # typing a value switches to manual
+    await hass.services.async_call(
+        "number", "set_value", {"entity_id": number, "value": 33}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(auto).state == "off"
+    assert float(hass.states.get(number).state) == 33
+    assert hass.states.get(number).attributes["recommended_kwh"] == rec
+    await hass.services.async_call("switch", "turn_on", {"entity_id": auto}, blocking=True)
+    await hass.async_block_till_done()
+    assert float(hass.states.get(number).state) == rec
+
+
+async def test_time_to_full(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass)
+    ttf = hass.states.get(_eid(hass, entry, "sensor", "battery_time_to_full"))
+    assert float(ttf.state) == 600  # 50 % of 20 kWh at 1 kW

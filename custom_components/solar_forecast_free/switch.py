@@ -23,7 +23,9 @@ async def async_setup_entry(
     """Set up the switch when the optimisation is configured."""
     optimizer = entry.runtime_data.optimizer
     if optimizer is not None:
-        async_add_entities([OptimizationSwitch(entry, optimizer)])
+        async_add_entities(
+            [OptimizationSwitch(entry, optimizer), AutoThresholdSwitch(entry, optimizer)]
+        )
 
 
 class OptimizationSwitch(SolarForecastEntity, SwitchEntity):
@@ -50,3 +52,29 @@ class OptimizationSwitch(SolarForecastEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Stop and charge at full power."""
         await self._opt.async_set_enabled(False)
+
+
+class AutoThresholdSwitch(SolarForecastEntity, SwitchEntity):
+    """Daily forecast threshold: calculated automatically (on) or manual (off)."""
+
+    def __init__(self, entry, optimizer: BatteryOptimizer) -> None:
+        """Initialize."""
+        super().__init__(entry, "auto_forecast_threshold")
+        self._opt = optimizer
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the optimizer."""
+        self.async_on_remove(self._opt.add_listener(self.async_write_ha_state))
+
+    @property
+    def is_on(self) -> bool:
+        """Return True when the threshold is calculated."""
+        return self._opt.auto_threshold
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Calculate the threshold automatically."""
+        await self._opt.async_set_auto_threshold(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Use the manual threshold."""
+        await self._opt.async_set_auto_threshold(False)

@@ -282,11 +282,20 @@
       },
       "optimization_expected_gain": {
         "name": "Expected gain (next days)"
+      },
+      "battery_time_to_full": {
+        "name": "Time until battery full"
+      },
+      "battery_full_at": {
+        "name": "Battery full at (forecast)"
       }
     },
     "switch": {
       "battery_optimization": {
         "name": "Battery optimisation"
+      },
+      "auto_forecast_threshold": {
+        "name": "Calculate daily threshold automatically"
       }
     },
     "number": {

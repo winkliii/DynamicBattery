@@ -22,7 +22,13 @@ const TXT = {
     gainTitle: "Câștig din optimizare", estimated: "estimat", today: "Azi", month: "Luna aceasta", total: "Total",
     chart: "câștig zilnic, kWh · ultimele 30 de zile", now: "azi",
     setTitle: "Setări optimizare", expThr: "Prag injecție", expThrD: "de la ce putere trimisă în rețea intervine",
-    fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine", price: "Preț energie", priceD: "tarif injecție",
+    fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
+    full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
+    thrMode: "Pragul zilnic", thrAuto: "Automat", thrManual: "Manual",
+    thrRec: (v) => `recomandat azi: <b>${v} kWh</b> (de aici încărcarea normală ar începe să piardă producție)`,
+    thrRecNone: "recomandarea apare când e prognoza pe toată ziua",
+    thrUse: "Folosește recomandarea",
+    thrIsAuto: "calculat automat din prognoză și sistemul tău", price: "Preț energie", priceD: "tarif injecție",
     lastSet: "Ultima schimbare a limitei", never: "niciodată", notConfigured: "Optimizarea bateriei nu e configurată încă. Apasă ⚙ Setări și alege entitățile invertorului și ale bateriei.",
     save: "Salvează", cancel: "Renunță", saving: "Se salvează…", saved: "Salvat. Integrarea se reîncarcă.", adminOnly: "Doar un administrator poate schimba setările.",
     noForecast: "Nu găsesc integrarea Dynamic Battery.",
@@ -60,7 +66,7 @@ const TXT = {
       capacity_kwh: ["Capacitatea bateriei (kWh)", ""], house_kw: ["Consumul mediu al casei (kW)", ""],
       safety_factor: ["Factor de siguranță", ""], reserve_hours: ["Ore de rezervă până la apus", ""],
       min_step_w: ["Pasul minim (W)", "Limita se schimbă doar cu cel puțin atât."], car_threshold_w: ["Prag mașină (W)", "Peste această putere se consideră că mașina se încarcă."],
-      battery_interval_s: ["Interval (secunde)", ""], show_panel: ["Arată pagina în bara laterală", ""], notify_recommendation: ["Notificare când e recomandată pornirea", "O dată pe zi, cât optimizarea e oprită."],
+      battery_interval_s: ["Interval de recalculare (secunde)", "Cât de des se recalculează limita de încărcare: 30 s … 900 s (15 min)."], show_panel: ["Arată pagina în bara laterală", ""], notify_recommendation: ["Notificare când e recomandată pornirea", "O dată pe zi, cât optimizarea e oprită."],
     },
   },
   en: {
@@ -80,7 +86,13 @@ const TXT = {
     gainTitle: "Gain from optimisation", estimated: "estimated", today: "Today", month: "This month", total: "Total",
     chart: "daily gain, kWh · last 30 days", now: "today",
     setTitle: "Optimisation settings", expThr: "Export threshold", expThrD: "grid export at which it acts",
-    fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast", price: "Energy price", priceD: "export tariff",
+    fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
+    full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
+    thrMode: "Daily threshold", thrAuto: "Automatic", thrManual: "Manual",
+    thrRec: (v) => `recommended today: <b>${v} kWh</b> (from here normal charging would start to lose production)`,
+    thrRecNone: "the recommendation shows when the whole day is forecast",
+    thrUse: "Use the recommendation",
+    thrIsAuto: "calculated from the forecast and your system", price: "Energy price", priceD: "export tariff",
     lastSet: "Last limit change", never: "never", notConfigured: "Battery optimisation is not configured yet. Press ⚙ Settings and choose the inverter and battery entities.",
     save: "Save", cancel: "Cancel", saving: "Saving…", saved: "Saved. The integration reloads.", adminOnly: "Only an administrator can change the settings.",
     noForecast: "Dynamic Battery integration not found.",
@@ -118,7 +130,7 @@ const TXT = {
       capacity_kwh: ["Battery capacity (kWh)", ""], house_kw: ["Average house load (kW)", ""],
       safety_factor: ["Safety factor", ""], reserve_hours: ["Reserve hours before sunset", ""],
       min_step_w: ["Minimum step (W)", "The limit only changes by at least this."], car_threshold_w: ["Car threshold (W)", "Above this the car counts as charging."],
-      battery_interval_s: ["Interval (seconds)", ""], show_panel: ["Show the page in the sidebar", ""], notify_recommendation: ["Notify when turning it on is recommended", "Once a day, while the optimisation is off."],
+      battery_interval_s: ["Recalculation interval (seconds)", "How often the charge limit is recalculated: 30 s … 900 s (15 min)."], show_panel: ["Show the page in the sidebar", ""], notify_recommendation: ["Notify when turning it on is recommended", "Once a day, while the optimisation is off."],
     },
   },
 };
@@ -164,7 +176,8 @@ async function sffLoadHaElements() {
   return !!customElements.get("ha-selector");
 }
 
-const CSS = `.rec{margin:10px 0 2px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;cursor:pointer}.rec .btn{margin-left:6px;vertical-align:middle}.rec.go{background:rgba(52,168,83,.14);border:1px solid rgba(52,168,83,.45)}.rec.ok{background:rgba(52,168,83,.08)}.rec.wa{background:rgba(232,113,10,.12);border:1px solid rgba(232,113,10,.4)}.rec.no{background:var(--secondary-background-color,rgba(127,127,127,.1));color:var(--secondary-text-color)}
+const CSS = `.seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:999px;overflow:hidden}.sg{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.sg.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
+.rec{margin:10px 0 2px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;cursor:pointer}.rec .btn{margin-left:6px;vertical-align:middle}.rec.go{background:rgba(52,168,83,.14);border:1px solid rgba(52,168,83,.45)}.rec.ok{background:rgba(52,168,83,.08)}.rec.wa{background:rgba(232,113,10,.12);border:1px solid rgba(232,113,10,.4)}.rec.no{background:var(--secondary-background-color,rgba(127,127,127,.1));color:var(--secondary-text-color)}
 :host{display:block}.w{display:flex;flex-direction:column;gap:12px}ha-card{padding:18px}
 .m{font-size:12px;color:var(--secondary-text-color)}.h{font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
@@ -248,11 +261,13 @@ class SolarForecastFreeCard extends HTMLElement {
       gd: ent.optimization_gain_today, gdl: ent.optimization_gain_money_today, gm: ent.optimization_gain_month,
       gml: ent.optimization_gain_money_month, gt: ent.optimization_gain_energy, gtl: ent.optimization_gain_money_total,
       rec: ent.optimization_recommendation,
-      pinj: ent.export_threshold_w, pfc: ent.forecast_threshold_kwh, price: b.price_entity,
+      pinj: ent.export_threshold_w, pfc: ent.forecast_threshold_kwh, thra: ent.auto_forecast_threshold, price: b.price_entity,
     };
     this._binv = !!b.battery_power_invert;
     this._einv = !!b.export_invert;
     this._max = b.max_charge_w || 7500;
+    this._cap = +(e.settings?.capacity_kwh) || 20;
+    this._E.full = ent.battery_full_at;
   }
 
   _build() {
@@ -287,7 +302,7 @@ class SolarForecastFreeCard extends HTMLElement {
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
 <ha-card><div class="hd" style="margin-bottom:4px"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span></div><div>
-${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
+${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
 <div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
@@ -317,6 +332,13 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
     if (has("dsave")) { this._saveSettings(); return; }
     if (has("ddetect")) { this._detect(); return; }
+    if (has("thrA") && this._E?.thra) { this._hass.callService("switch", "turn_on", { entity_id: this._E.thra }); return; }
+    if (has("thrM") && this._E?.thra) { this._hass.callService("switch", "turn_off", { entity_id: this._E.thra }); return; }
+    if (has("thrU") && this._E?.pfc) {
+      const v = this._s("pfc")?.attributes?.recommended_kwh;
+      if (v !== undefined && v !== null) this._hass.callService("number", "set_value", { entity_id: this._E.pfc, value: Math.round(v) });
+      return;
+    }
     if (p.find((n) => n.id === "dlgin")) return;
     const stp = p.find((n) => n.dataset && n.dataset.step);
     if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
@@ -381,6 +403,17 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     $("socb").style.width = Math.max(0, Math.min(100, z(soc))) + "%";
     $("socb").style.background = soc >= 60 ? C.bat : soc >= 30 ? C.pv : C.imp;
     const bp = this._pw("bp", this._binv);
+    const hm = (d) => d.toLocaleTimeString(this._hass.locale?.language || "ro", { hour: "2-digit", minute: "2-digit" });
+    let socTxt = "";
+    if (!isNaN(soc) && soc >= 99.5) socTxt = t.full;
+    else if (!isNaN(soc) && bp > 50) {
+      const min = Math.round(((100 - soc) / 100) * this._cap / (bp / 1000) * 60);
+      socTxt = t.fullIn(min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`, hm(new Date(Date.now() + min * 60000)));
+    } else {
+      const fa = this._s("full")?.state;
+      if (fa && fa !== "unknown" && fa !== "unavailable") socTxt = t.fullFc(hm(new Date(fa)));
+    }
+    $("socs").textContent = socTxt;
     $("bp").textContent = fmtW(bp);
     $("bps").innerHTML = isNaN(bp) ? "" : Math.abs(bp) < 20 ? t.idle : bp > 0 ? `<span style="color:${C.bat}">${t.charging}</span>` : `<span style="color:#E8710A">${t.discharging}</span>`;
     const inj = this._pw("inj", this._einv), mx = this._max;
@@ -416,6 +449,14 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     });
     $("pinj").textContent = fmtW(pinj);
     $("pfc").textContent = fmtN(pfc, 0) + " kWh";
+    const auto = this._s("thra")?.state === "on", pa = this._s("pfc")?.attributes || {};
+    $("thrA").classList.toggle("on", auto); $("thrM").classList.toggle("on", !auto);
+    const recV = pa.recommended_kwh;
+    let rt = recV === null || recV === undefined ? t.thrRecNone : t.thrRec(fmtN(recV, 0));
+    if (!auto && recV !== null && recV !== undefined && Math.round(recV) !== Math.round(pfc)) rt += ` <button class="btn" id="thrU" style="padding:2px 8px;font-size:12px">${t.thrUse}</button>`;
+    $("thrr").innerHTML = rt;
+    const pd = this.shadowRoot.querySelector('[data-k="pfc"] .m');
+    if (pd) pd.textContent = auto ? t.thrIsAuto : t.fcThrD;
     $("pret").textContent = price ? fmtN(price, 5) : "–";
     const ls = at.last_set;
     $("ls").textContent = ls ? fmtW(ls.value_w) : "–";

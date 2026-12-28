@@ -208,6 +208,24 @@ câștigul.
 
 Doar recomandă; nu pornește singură optimizarea.
 
+### Pragul zilnic: automat sau manual
+
+Pe pagină, **Pragul zilnic → Automat / Manual** (comutatorul „Prag zilnic
+calculat automat”). Automat: în fiecare zi pragul este producția prognozată de
+la care încărcarea normală ar începe să piardă energie la limita invertorului
+/ de injecție pe sistemul *tău* (forma prognozei zilei, mărită până când s-ar
+tăia cel puțin 0,5 kWh, cu bateria pornind de la 20 %). Manual: valoarea pusă
+de tine (când scrii o valoare, trece singur pe manual). Lângă el se vede mereu
+valoarea recomandată, cu **Folosește recomandarea**.
+
+### Puterea de încărcare și timpul până la plin
+
+Limita de încărcare se recalculează la fiecare *interval de recalculare* (30 s
+… 15 min, în ⚙ Setări). Cartonașul bateriei arată timpul până la 100 % la
+puterea de încărcare de acum, actualizat în timp real, iar altfel ora la care
+bateria va fi plină după prognoză. Senzori: „Timp până la baterie plină” (min)
+și „Baterie plină la (prognoză)”.
+
 ### Regulile
 
 La fiecare 2 minute (se poate schimba):
@@ -232,7 +250,7 @@ La fiecare 2 minute (se poate schimba):
 | Pasul minim | 300 W |
 | Prag mașină | 300 W |
 | Prag injecție (entitate number) | 5000 W |
-| Prag prognoză zilnică (entitate number) | 40 kWh |
+| Prag prognoză zilnică (entitate number) | automat (manual: 40 kWh) |
 
 ### Entități și pagină
 

@@ -220,6 +220,8 @@ class SimResult:
     soc_end_normal: float
     soc_end_optimised: float
     delayed_hours: float
+    full_h_normal: float | None = None  # hours from the start until 100 %, None = not today
+    full_h_optimised: float | None = None
 
     @property
     def gain_kwh(self) -> float:
@@ -254,10 +256,11 @@ def simulate_day(
     threshold = par.export_threshold_w / 1000
     good_day = forecast_day_kwh >= par.forecast_threshold_kwh
 
-    def run(optimised: bool) -> tuple[float, float, float]:
+    def run(optimised: bool) -> tuple[float, float, float, float | None]:
         stored = cap * min(max(start_soc, 0.0), 100.0) / 100
         lost = 0.0
         delayed = 0.0
+        full_h: float | None = 0.0 if stored >= cap - 1e-6 else None
         for i, per in enumerate(periods):
             room = max(cap - stored, 0.0) / per.hours
             surplus = max(per.pv_kw - house, 0.0)
@@ -273,12 +276,15 @@ def simulate_day(
                     wanted = max(surplus - threshold, per.pv_kw - out_cap, 0.0)
                     charge = min(max_kw, wanted, room)
                     delayed += per.hours
+            before = stored
             stored += charge * per.hours
+            if full_h is None and stored >= cap - 1e-6 and charge > 0:
+                full_h = per.start_h + (cap - before) / charge
             lost += max(per.pv_kw - charge - out_cap, 0.0) * per.hours
-        return lost, stored / cap * 100, delayed
+        return lost, stored / cap * 100, delayed, full_h
 
-    lost_n, soc_n, _ = run(False)
-    lost_o, soc_o, delayed = run(True)
+    lost_n, soc_n, _, full_n = run(False)
+    lost_o, soc_o, delayed, full_o = run(True)
     return SimResult(
         pv_kwh=sum(p.pv_kw * p.hours for p in periods),
         lost_normal_kwh=lost_n,
@@ -286,6 +292,8 @@ def simulate_day(
         soc_end_normal=soc_n,
         soc_end_optimised=soc_o,
         delayed_hours=delayed,
+        full_h_normal=full_n,
+        full_h_optimised=full_o,
     )
 
 
@@ -302,7 +310,72 @@ def recommend(days: list[SimResult | None]) -> str:
     return REC_NOT_FULL
 
 
+def time_to_full_h(soc: float | None, charge_w: float | None, capacity_kwh: float) -> float | None:
+    """Hours until 100 % at the current charging power (None = not charging)."""
+    if soc is None or charge_w is None or charge_w < 50:
+        return None
+    return max(100 - soc, 0) / 100 * capacity_kwh / (charge_w / 1000)
+
+
 def next_morning_soc(soc_end: float, par: BatteryParams, night_hours: float) -> float:
     """State of charge in the morning after the night's consumption."""
     used = par.house_kw * max(night_hours, 0.0) / max(par.capacity_kwh, 0.1) * 100
     return max(soc_end - used, 10.0)
+
+
+# ------------------------------------------------------------ automatic threshold
+AUTO_START_SOC = 20.0  # battery assumed nearly empty in the morning (conservative)
+
+
+def _lost_normal(
+    periods: list[SimPeriod], par: BatteryParams, out_cap: float, scale: float, start_soc: float
+) -> float:
+    cap = max(par.capacity_kwh, 0.1)
+    max_kw = par.max_charge_w / 1000
+    stored = cap * start_soc / 100
+    lost = 0.0
+    for per in periods:
+        pv = per.pv_kw * scale
+        room = max(cap - stored, 0.0) / per.hours
+        charge = min(max_kw, max(pv - par.house_kw, 0.0), room)
+        stored += charge * per.hours
+        lost += max(pv - charge - out_cap, 0.0) * per.hours
+    return lost
+
+
+def auto_threshold_kwh(
+    periods: list[SimPeriod],
+    par: BatteryParams,
+    inverter_kw: float | None,
+    export_limit_kw: float | None,
+    start_soc: float = AUTO_START_SOC,
+) -> float | None:
+    """Daily production from which normal charging starts to lose energy.
+
+    The day's forecast shape is scaled up or down until, with the battery
+    charging as soon as there is surplus, at least MIN_GAIN_KWH would be cut
+    at the inverter / export limit. Below that there is nothing to save, so
+    there is no reason to delay the charge. None = nothing can be lost.
+    """
+    total = sum(p.pv_kw * p.hours for p in periods)
+    if total <= 0:
+        return None
+    caps = [v for v in (inverter_kw,) if v]
+    if export_limit_kw is not None:
+        caps.append(export_limit_kw + par.house_kw)
+    if not caps:
+        return None
+    out_cap = min(caps)
+    hi = 1.0
+    while _lost_normal(periods, par, out_cap, hi, start_soc) < MIN_GAIN_KWH:
+        hi *= 2
+        if hi > 1024:
+            return None
+    lo = 0.0
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        if _lost_normal(periods, par, out_cap, mid, start_soc) >= MIN_GAIN_KWH:
+            hi = mid
+        else:
+            lo = mid
+    return round(total * hi, 1)
