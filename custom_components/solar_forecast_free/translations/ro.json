@@ -65,7 +65,8 @@
           "export_limit_kw": "Limita de injecție în rețea (pentru câștig)",
           "price_entity": "Entitatea cu prețul energiei injectate (pentru câștig)",
           "price": "Prețul energiei injectate pe kWh (pentru câștig)",
-          "notify_recommendation": "Notificare când e recomandată pornirea"
+          "notify_recommendation": "Notificare când e recomandată pornirea",
+          "extra_load_entities": "Alți consumatori mari (opțional)"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -78,7 +79,8 @@
           "reserve_hours": "Mai aproape de apus se încarcă la maxim.",
           "min_step_w": "Limita se schimbă doar cu cel puțin atât (sau la 0 / maxim).",
           "price": "Folosit dacă nu alegi o entitate.",
-          "notify_recommendation": "O notificare pe zi, cât optimizarea e oprită și prognoza arată producție care s-ar pierde."
+          "notify_recommendation": "O notificare pe zi, cât optimizarea e oprită și prognoza arată producție care s-ar pierde.",
+          "extra_load_entities": "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."
         }
       },
       "forecast": {

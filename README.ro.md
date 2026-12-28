@@ -168,7 +168,18 @@ alegi:
 | Puterea bateriei | Puterea de încărcare / descărcare, pozitivă la încărcare (altfel bifezi *inversează*) |
 | Puterea injectată în rețea | Pozitivă când trimiți în rețea (altfel bifezi *inversează*) |
 | Stația de încărcare auto (opțional) | Puterea stației / a contorului ei; peste pragul mașinii intră la consum |
+| Alți consumatori mari (opțional) | Pompa de căldură, piscina, boilerul…; puterea lor de acum intră la consum până la apus, ca mașina |
 | Puterea PV, consumul casei, limita de injecție, prețul (opțional) | Doar pentru senzorii de câștig |
+
+**Detectare automată.** La prima configurare și cu butonul **🔍 Detectează
+automat** din ⚙ Setări, integrarea caută prin entitățile tale și completează
+câmpurile: `number`-ul cu limita de încărcare, starea de încărcare, puterea
+bateriei, injecția (senzorul de feed-in sau smart meter-ul), stația de
+încărcare auto / contorul din garaj (cu ceilalți candidați arătați sub câmp)
+și consumatorii mari (pompa de căldură, piscina, boilerul, aerul condiționat).
+Semnele sunt cunoscute la Huawei, Solarman / Deye, Sunsynk, GoodWe, SolaX,
+Solis și Victron; la alte integrări verifică-le. Nu se salvează nimic până nu
+apeși Salvează.
 
 Apoi pornești **comutatorul „Optimizare baterie”** (după instalare e oprit).
 

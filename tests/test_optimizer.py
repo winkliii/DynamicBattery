@@ -286,3 +286,12 @@ async def test_no_recommendation_when_nothing_is_cut(hass: HomeAssistant, mock_a
     entry = await _setup(hass, export_limit_kw=20.0, inverter_kw=20.0)
     rec = hass.states.get(_eid(hass, entry, "sensor", "optimization_recommendation"))
     assert rec.state == "not_needed", rec.attributes
+
+
+async def test_websocket_detect(hass: HomeAssistant, hass_ws_client, mock_api, calls) -> None:
+    await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "solar_forecast_free/detect"})
+    res = await client.receive_json()
+    assert res["success"]
+    assert "found" in res["result"] and "alternatives" in res["result"]

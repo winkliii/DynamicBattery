@@ -20,7 +20,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -59,6 +59,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     frontend.add_extra_js_url(hass, MODULE_URL)
     websocket_api.async_register_command(hass, ws_info)
     websocket_api.async_register_command(hass, ws_save_battery)
+    websocket_api.async_register_command(hass, ws_detect)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -152,3 +153,15 @@ async def ws_save_battery(
             options[key] = value
     hass.config_entries.async_update_entry(entry, options=options)
     connection.send_result(msg["id"], {"ok": True})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/detect"})
+@websocket_api.require_admin
+@callback
+def ws_detect(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Suggest the battery entities found in Home Assistant."""
+    from .detect import detect_entities  # noqa: PLC0415
+
+    connection.send_result(msg["id"], detect_entities(hass))

@@ -1,0 +1,338 @@
+"""Find the entities the battery optimisation needs, from what Home Assistant has.
+
+Only suggestions: the user checks them in the settings before saving.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+
+from .const import (
+    CONF_BAT_LIMIT_ENTITY,
+    CONF_BAT_POWER_ENTITY,
+    CONF_BAT_POWER_INVERT,
+    CONF_BAT_SOC_ENTITY,
+    CONF_CAR_ENTITY,
+    CONF_EXPORT_ENTITY,
+    CONF_EXPORT_INVERT,
+    CONF_EXTRA_LOADS,
+    DOMAIN,
+)
+
+POWER_UNITS = {"w", "kw", "mw"}
+
+# Integrations whose sign conventions are known.
+# battery: True = the sensor is negative while charging.
+# grid: True = the grid power sensor is negative while exporting.
+SIGNS: dict[str, dict[str, bool]] = {
+    "huawei_solar": {"battery": False, "grid": False},
+    "solarman": {"battery": True, "grid": True},
+    "solarman_modbus": {"battery": True, "grid": True},
+    "deye": {"battery": True, "grid": True},
+    "sunsynk": {"battery": True, "grid": True},
+    "goodwe": {"battery": True, "grid": False},
+    "solax_modbus": {"battery": False, "grid": False},
+    "solis_modbus": {"battery": False, "grid": False},
+    "victron": {"battery": False, "grid": True},
+}
+INVERTER_PLATFORMS = set(SIGNS) | {"fronius", "sma", "enphase_envoy", "growatt_server", "solaredge"}
+
+
+@dataclass(slots=True)
+class _Candidate:
+    entity_id: str
+    text: str
+    platform: str
+    config_entry: str | None
+    device_class: str | None
+    unit: str
+
+
+def _norm(value: Any) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(value or "").lower())
+
+
+def _candidates(hass: HomeAssistant) -> list[_Candidate]:
+    reg = er.async_get(hass)
+    out: list[_Candidate] = []
+    for state in hass.states.async_all(("sensor", "number")):
+        entry = reg.async_get(state.entity_id)
+        platform = entry.platform if entry else ""
+        if platform == DOMAIN:
+            continue
+        names = [state.entity_id, state.attributes.get("friendly_name")]
+        if entry is not None:
+            names += [entry.original_name, entry.name]
+        out.append(
+            _Candidate(
+                entity_id=state.entity_id,
+                text=_norm(" ".join(str(n) for n in names if n)),
+                platform=platform,
+                config_entry=entry.config_entry_id if entry else None,
+                device_class=state.attributes.get("device_class"),
+                unit=str(state.attributes.get("unit_of_measurement") or "").lower(),
+            )
+        )
+    return out
+
+
+def _has(c: _Candidate, *words: str) -> bool:
+    return any(w in c.text for w in words)
+
+
+def _ranked(
+    items: list[tuple[float, _Candidate, str]], minimum: float
+) -> list[tuple[_Candidate, str]]:
+    items = [i for i in items if i[0] >= minimum]
+    items.sort(key=lambda i: (-i[0], len(i[1].entity_id), i[1].entity_id))
+    return [(c, w) for _, c, w in items]
+
+
+def _best(
+    items: list[tuple[float, _Candidate, str]], minimum: float
+) -> tuple[_Candidate, str] | None:
+    ranked = _ranked(items, minimum)
+    return ranked[0] if ranked else None
+
+
+def _bonus(c: _Candidate, inverter_entry: str | None) -> tuple[float, list[str]]:
+    score, why = 0.0, []
+    if c.platform in INVERTER_PLATFORMS:
+        score += 2
+        why.append(f"integration {c.platform}")
+    if inverter_entry and c.config_entry == inverter_entry:
+        score += 2
+        why.append("same integration as the charge limit")
+    return score, why
+
+
+def _limit(cands: list[_Candidate]) -> tuple[_Candidate, str] | None:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+            continue
+        if not _has(c, "charg"):
+            continue
+        s, why = _bonus(c, None)
+        if _has(c, "maximum_charging_power", "max_charging_power", "max_charge_power"):
+            s += 5
+            why.insert(0, "maximum charging power")
+        elif _has(c, "charge_power", "charging_power", "charge_limit"):
+            s += 3
+            why.insert(0, "charging power limit")
+        if _has(c, "batter", "inverter"):
+            s += 1
+        if _has(c, "discharg", "grid", "charger", "ev_", "car", "scheduled", "feed"):
+            s -= 8
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 3)
+
+
+def _soc(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str] | None:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("sensor.") or c.unit != "%":
+            continue
+        s, why = _bonus(c, inv)
+        if _has(c, "state_of_capacity", "state_of_charge", "_soc"):
+            s += 5
+            why.insert(0, "state of charge")
+        elif c.device_class == "battery" and _has(c, "batter"):
+            s += 1
+        else:
+            continue
+        if _has(c, "end_of", "cutoff", "backup", "min_", "max_", "target"):
+            s -= 6
+        if _has(c, "batteries", "battery_soc"):
+            s += 1
+        if re.search(r"battery_\d|pack_\d", c.text):
+            s -= 3
+        if _has(c, "phone", "iphone", "tab_", "tablet", "watch", "car", "ev_", "vehicle"):
+            s -= 8
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 5)
+
+
+def _battery_power(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str] | None:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("sensor.") or c.unit not in POWER_UNITS:
+            continue
+        if not _has(c, "batter"):
+            continue
+        s, why = _bonus(c, inv)
+        if _has(c, "charge_discharge", "charge_and_discharge"):
+            s += 5
+            why.insert(0, "charge / discharge power")
+        elif _has(c, "battery_power", "batteries_power"):
+            s += 4
+            why.insert(0, "battery power")
+        else:
+            continue
+        if _has(c, "maximum", "minimum", "rated", "max_", "limit"):
+            s -= 8
+        if _has(c, "batteries"):
+            s += 1
+        if re.search(r"battery_\d|pack_\d", c.text):
+            s -= 3
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 4)
+
+
+def _export(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str, bool] | None:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("sensor.") or c.unit not in POWER_UNITS:
+            continue
+        s, why = _bonus(c, inv)
+        direct = False
+        if _has(c, "feed_in", "feedin", "grid_export", "export_power", "exported_power"):
+            s += 6
+            why.insert(0, "power sent to the grid")
+            direct = True
+        elif _has(
+            c,
+            "power_meter_active_power",
+            "meter_active_power",
+            "meteractivepower",
+            "grid_power",
+            "meter_power",
+            "grid_active_power",
+            "smart_meter",
+            "smartmeter",
+        ):
+            s += 4
+            why.insert(0, "grid meter power")
+        else:
+            continue
+        if _has(
+            c, "phase", "_l1", "_l2", "_l3", "limit", "maximum", "peak", "pv_", "load", "batter"
+        ):
+            s -= 6
+        if _has(c, "garaj", "garage", "charger", "wallbox", "pompa", "piscin", "clima"):
+            s -= 8
+        scored.append((s, c, ", ".join(why), direct))
+    best = _best([(s, c, w) for s, c, w, _ in scored], 5)
+    if best is None:
+        return None
+    direct = next(d for _, c, _, d in scored if c is best[0])
+    return best[0], best[1], direct
+
+
+def _car(cands: list[_Candidate]) -> list[tuple[_Candidate, str]]:
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("sensor.") or c.unit not in POWER_UNITS:
+            continue
+        s, why = 0.0, []
+        if _has(
+            c,
+            "wallbox",
+            "charger",
+            "charging_station",
+            "statie",
+            "garage",
+            "garaj",
+            "evse",
+            "lektrico",
+        ):
+            s += 4
+            why.append("charger / garage")
+        elif _has(c, "ev_charging", "car_charging"):
+            s += 3
+            why.append("car charging power")
+        else:
+            continue
+        if _has(c, "meter", "contor"):
+            s += 1
+            why.append("meter")
+        if _has(
+            c, "rated", "minimum", "maximum", "max_", "limit", "light", "lumina", "phase", "batter"
+        ):
+            s -= 8
+        scored.append((s, c, ", ".join(why)))
+    return _ranked(scored, 3)
+
+
+EXTRA_WORDS = {
+    "heat pump": ("heat_pump", "pompa_caldura", "pompa_de_caldura", "heatpump"),
+    "pool": ("piscin", "pool"),
+    "water heater": ("boiler", "apa_calda", "apacalda", "hot_water", "water_heater"),
+    "air conditioning": ("clima", "air_condition", "aircon", "_ac_power"),
+    "heater": ("incalzitor", "heater", "calorifer"),
+    "dryer / washer": ("uscator", "dryer", "masina_de_spalat", "washer"),
+}
+
+
+def _extras(cands: list[_Candidate], skip: set[str]) -> list[tuple[_Candidate, str]]:
+    """Big loads that can run for hours in the afternoon."""
+    out = []
+    for c in cands:
+        if c.entity_id in skip or not c.entity_id.startswith("sensor."):
+            continue
+        if c.unit not in POWER_UNITS or c.device_class not in (None, "power"):
+            continue
+        if _has(
+            c, "rated", "minimum", "maximum", "max_", "limit", "modulat", "tur_retur", "supply"
+        ):
+            continue
+        for label, words in EXTRA_WORDS.items():
+            if _has(c, *words):
+                out.append((c, label))
+                break
+    out.sort(key=lambda i: i[0].entity_id)
+    return out[:10]
+
+
+def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
+    """Suggested battery settings: {key: entity_id}, the reasons and the signs."""
+    cands = _candidates(hass)
+    found: dict[str, Any] = {}
+    why: dict[str, str] = {}
+    limit = _limit(cands)
+    inv = limit[0].config_entry if limit else None
+    if limit:
+        found[CONF_BAT_LIMIT_ENTITY] = limit[0].entity_id
+        why[CONF_BAT_LIMIT_ENTITY] = limit[1]
+    for key, res in (
+        (CONF_BAT_SOC_ENTITY, _soc(cands, inv)),
+        (CONF_BAT_POWER_ENTITY, _battery_power(cands, inv)),
+    ):
+        if res:
+            found[key] = res[0].entity_id
+            why[key] = res[1]
+    alternatives: dict[str, list[dict[str, str]]] = {}
+    cars = _car(cands)
+    if cars:
+        found[CONF_CAR_ENTITY] = cars[0][0].entity_id
+        why[CONF_CAR_ENTITY] = cars[0][1]
+        alternatives[CONF_CAR_ENTITY] = [{"entity_id": c.entity_id, "why": w} for c, w in cars[:5]]
+    signs_known = False
+    if (bp := _battery_power(cands, inv)) is not None:
+        sign = SIGNS.get(bp[0].platform)
+        found[CONF_BAT_POWER_INVERT] = bool(sign and sign["battery"])
+        signs_known = sign is not None
+    exp = _export(cands, inv)
+    if exp is not None:
+        found[CONF_EXPORT_ENTITY] = exp[0].entity_id
+        why[CONF_EXPORT_ENTITY] = exp[1]
+        sign = SIGNS.get(exp[0].platform)
+        found[CONF_EXPORT_INVERT] = False if exp[2] else bool(sign and sign["grid"])
+        signs_known = signs_known and (exp[2] or sign is not None)
+    skip = {v for v in found.values() if isinstance(v, str)}
+    skip |= {c.entity_id for c, _ in cars}
+    extras = _extras(cands, skip)
+    if extras:
+        found[CONF_EXTRA_LOADS] = [c.entity_id for c, _ in extras]
+        why[CONF_EXTRA_LOADS] = ", ".join(sorted({w for _, w in extras}))
+    return {
+        "found": found,
+        "why": why,
+        "alternatives": alternatives,
+        "signs_known": signs_known,
+    }

@@ -106,6 +106,7 @@ CONF_CAR_THRESHOLD_W: Final = "car_threshold_w"
 CONF_BAT_INTERVAL: Final = "battery_interval_s"
 CONF_SHOW_PANEL: Final = "show_panel"
 CONF_NOTIFY_RECOMMEND: Final = "notify_recommendation"
+CONF_EXTRA_LOADS: Final = "extra_load_entities"
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
@@ -140,6 +141,7 @@ BATTERY_KEYS: Final = (
     CONF_BAT_INTERVAL,
     CONF_SHOW_PANEL,
     CONF_NOTIFY_RECOMMEND,
+    CONF_EXTRA_LOADS,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

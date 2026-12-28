@@ -65,7 +65,8 @@
           "export_limit_kw": "Grid export limit (for the gain)",
           "price_entity": "Export price entity (for the gain)",
           "price": "Export price per kWh (for the gain)",
-          "notify_recommendation": "Notify when turning it on is recommended"
+          "notify_recommendation": "Notify when turning it on is recommended",
+          "extra_load_entities": "Other big loads (optional)"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -78,7 +79,8 @@
           "reserve_hours": "Charge at full power when sunset is closer than this.",
           "min_step_w": "The limit only changes by at least this (or to 0 / max).",
           "price": "Used when no entity is chosen.",
-          "notify_recommendation": "A notification once a day while the optimisation is off and the forecast shows production that would be cut."
+          "notify_recommendation": "A notification once a day while the optimisation is off and the forecast shows production that would be cut.",
+          "extra_load_entities": "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."
         }
       },
       "forecast": {

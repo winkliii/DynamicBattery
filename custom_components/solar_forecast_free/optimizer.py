@@ -41,6 +41,7 @@ from .const import (
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
+    CONF_EXTRA_LOADS,
     CONF_HOUSE_KW,
     CONF_INVERTER_KW,
     CONF_LOAD_ENTITY,
@@ -265,11 +266,27 @@ class BatteryOptimizer:
                 st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT))
             ),
             export_w=power_w(st(c.get(CONF_EXPORT_ENTITY) or ""), bool(c.get(CONF_EXPORT_INVERT))),
-            car_w=power_w(st(c.get(CONF_CAR_ENTITY) or "")) if c.get(CONF_CAR_ENTITY) else 0.0,
+            car_w=self._car_and_extra_w(),
             forecast_today_kwh=today,
             forecast_remaining_p10_kwh=remaining,
             hours_to_sunset=(sunset - now).total_seconds() / 3600,
         )
+
+    def _car_and_extra_w(self) -> float | None:
+        """EV charger plus the extra big loads, counted as consumption until sunset."""
+        st = self.hass.states.get
+        c = self.cfg
+        total = 0.0
+        car = c.get(CONF_CAR_ENTITY)
+        if car:
+            value = power_w(st(car))
+            if value is None:
+                return None
+            total += max(value, 0.0)
+        for entity_id in c.get(CONF_EXTRA_LOADS) or []:
+            if entity_id and entity_id != car and (value := power_w(st(entity_id))) is not None:
+                total += max(value, 0.0)
+        return total
 
     async def async_tick(self, restore: bool = False) -> None:
         """Run the decision and change the limit if needed."""
@@ -520,6 +537,7 @@ class BatteryOptimizer:
             "export_entity": c.get(CONF_EXPORT_ENTITY),
             "export_invert": bool(c.get(CONF_EXPORT_INVERT)),
             "car_entity": c.get(CONF_CAR_ENTITY),
+            "extra_load_entities": list(c.get(CONF_EXTRA_LOADS) or []),
             "pv_entity": c.get(CONF_PV_POWER_ENTITY),
             "price_entity": c.get(CONF_PRICE_ENTITY),
             "price": self.price(),

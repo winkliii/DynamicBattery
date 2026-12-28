@@ -34,6 +34,12 @@ const TXT = {
       start: "Pornește",
       days: "Pe zile",
     },
+    detect: "🔍 Detectează automat",
+    detecting: "Caut entitățile…",
+    detected: (n) => `Am găsit ${n} entități. Verifică-le (mai ales semnele) și apasă Salvează.`,
+    detectedNone: "N-am găsit entitățile. Alege-le de mână.",
+    signsUnknown: "Integrare necunoscută: verifică semnele (încărcare pozitivă, injecție pozitivă).",
+    other: "Altele găsite:",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
     f: {
@@ -44,6 +50,7 @@ const TXT = {
       grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
       grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
       car_charger_entity: ["Stația de încărcare auto (opțional)", "Puterea stației / contorul ei."],
+      extra_load_entities: ["Alți consumatori mari (opțional)", "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."],
       pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
       house_load_entity: ["Consumul casei (pentru câștig)", "Puterea consumată de casă."],
       price_entity: ["Prețul energiei injectate (entitate)", "Opțional, ex. input_number cu lei/kWh."],
@@ -85,6 +92,12 @@ const TXT = {
       start: "Turn on",
       days: "Per day",
     },
+    detect: "🔍 Detect automatically",
+    detecting: "Looking for the entities…",
+    detected: (n) => `Found ${n} entities. Check them (especially the signs) and press Save.`,
+    detectedNone: "No entities found. Choose them by hand.",
+    signsUnknown: "Unknown integration: check the signs (charging positive, export positive).",
+    other: "Also found:",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
     f: {
@@ -95,6 +108,7 @@ const TXT = {
       grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
       grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
       car_charger_entity: ["EV charger (optional)", "Charger power / its meter."],
+      extra_load_entities: ["Other big loads (optional)", "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."],
       pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
       house_load_entity: ["House consumption (for the gain)", "Power used by the house."],
       price_entity: ["Export price (entity)", "Optional, e.g. an input_number per kWh."],
@@ -117,6 +131,7 @@ const FIELDS = [
   ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "grid_export_invert", { boolean: {} }],
   ["ent", "car_charger_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["ent", "extra_load_entities", { entity: { domain: "sensor", device_class: "power", multiple: true } }],
   ["par", "max_charge_w", { number: { min: 0, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }, ""],
   ["par", "capacity_kwh", { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } }, 20],
   ["par", "house_kw", { number: { min: 0, max: 100, step: 0.1, mode: "box", unit_of_measurement: "kW" } }, 0.8],
@@ -301,6 +316,7 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     if (has("setb")) { this._openSettings(); return; }
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
     if (has("dsave")) { this._saveSettings(); return; }
+    if (has("ddetect")) { this._detect(); return; }
     if (p.find((n) => n.id === "dlgin")) return;
     const stp = p.find((n) => n.dataset && n.dataset.step);
     if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
@@ -430,19 +446,46 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     const t = this._t, r = this.shadowRoot, dlg = r.getElementById("dlg"), inner = r.getElementById("dlgin");
     if (!dlg || !this._entry) return;
     if (!this._admin) { inner.innerHTML = `<p>${t.adminOnly}</p><div class="act"><button class="btn" id="dcancel">OK</button></div>`; dlg.style.display = "flex"; return; }
-    const haOk = await sffLoadHaElements();
+    this._haOk = await sffLoadHaElements();
     const cur = { ...(this._entry.settings || {}) };
     this._form = {};
+    this._why = {}; this._alt = {};
     FIELDS.forEach(([, key, , def]) => { this._form[key] = cur[key] ?? (def === undefined ? "" : def); });
     let html = "", sec = "";
     FIELDS.forEach(([s, key]) => {
       if (s !== sec) { html += `<h3>${t.sections[s]}</h3>`; sec = s; }
       html += `<div class="fld" data-f="${key}"></div>`;
     });
-    inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div>${html}<div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
+    inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>${html}<div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
+    this._renderFields();
+    dlg.style.display = "flex";
+    if (!cur.charge_limit_entity) this._detect();
+  }
+
+  async _detect() {
+    const t = this._t, m = this.shadowRoot.getElementById("ddmsg");
+    if (!m) return;
+    m.textContent = t.detecting;
+    try {
+      const res = await this._hass.callWS({ type: "solar_forecast_free/detect" });
+      const found = res.found || {};
+      Object.entries(found).forEach(([k, v]) => { this._form[k] = v; });
+      this._why = res.why || {}; this._alt = res.alternatives || {};
+      const n = Object.keys(found).filter((k) => !k.endsWith("_invert")).length;
+      m.textContent = n ? t.detected(n) + (res.signs_known ? "" : " " + t.signsUnknown) : t.detectedNone;
+      this._renderFields();
+    } catch (e) { m.textContent = String(e.message || e); }
+  }
+
+  _renderFields() {
+    const t = this._t, inner = this.shadowRoot.getElementById("dlgin"), haOk = this._haOk;
+    if (!inner) return;
     FIELDS.forEach(([, key, selector]) => {
       const host = inner.querySelector(`[data-f="${key}"]`);
-      const [label, help] = t.f[key] || [key, ""];
+      if (!host) return;
+      host.innerHTML = "";
+      const [label, help0] = t.f[key] || [key, ""];
+      const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
         const el = document.createElement("ha-selector");
         el.hass = this._hass; el.selector = selector; el.label = label; el.helper = help;
@@ -456,8 +499,18 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
         const inp = host.querySelector("input");
         inp.addEventListener("change", () => { this._form[key] = isBool ? inp.checked : isNum ? (inp.value === "" ? "" : +inp.value) : inp.value.trim(); });
       }
+      const alt = (this._alt[key] || []).filter((a) => a.entity_id !== this._form[key]);
+      if (alt.length) {
+        const d = document.createElement("div");
+        d.className = "m";
+        d.innerHTML = `${t.other} ` + alt.map((a) => `<a href="#" data-alt="${esc(a.entity_id)}" title="${esc(a.why)}">${esc(this._hass.states[a.entity_id]?.attributes?.friendly_name || a.entity_id)}</a>`).join(" · ");
+        d.addEventListener("click", (ev) => {
+          const a = ev.target.closest("[data-alt]"); if (!a) return;
+          ev.preventDefault(); this._form[key] = a.dataset.alt; this._renderFields();
+        });
+        host.appendChild(d);
+      }
     });
-    dlg.style.display = "flex";
   }
 
   _closeSettings() { const d = this.shadowRoot.getElementById("dlg"); if (d) d.style.display = "none"; }

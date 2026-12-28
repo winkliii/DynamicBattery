@@ -164,7 +164,17 @@ charge optimisation** (or the **⚙ Settings** button on the page) and choose:
 | Battery power | Charge / discharge power, positive while charging (tick *invert* otherwise) |
 | Grid export power | Power sent to the grid, positive while exporting (tick *invert* otherwise) |
 | EV charger (optional) | Power of the charger / its meter; counted as consumption above the car threshold |
+| Other big loads (optional) | Heat pump, pool, water heater…; their power now counts as consumption until sunset, like the car |
 | PV power, house load, export limit, price (optional) | Only for the "gain" sensors |
+
+**Automatic detection.** The first time, and with the **🔍 Detect
+automatically** button in ⚙ Settings, the integration looks through your
+entities and fills the fields: the charge-limit `number`, state of charge,
+battery power, grid export (feed-in sensor or the smart meter), the EV
+charger / garage meter (with the other candidates listed below the field) and
+big loads (heat pump, pool, water heater, air conditioning). The signs are
+known for Huawei, Solarman / Deye, Sunsynk, GoodWe, SolaX, Solis and Victron;
+for other integrations check them. Nothing is saved until you press Save.
 
 Then turn on **switch "Battery optimisation"** (it starts off).
 

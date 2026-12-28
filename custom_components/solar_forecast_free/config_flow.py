@@ -38,6 +38,7 @@ from .const import (
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
+    CONF_EXTRA_LOADS,
     CONF_FORECAST_DAYS,
     CONF_HOUSE_KW,
     CONF_INVERTER_KW,
@@ -112,8 +113,10 @@ SYSTEM_FIELDS = {
 }
 
 
-def _entity(domain: str | list[str], device_class: str | None = None) -> selector.EntitySelector:
-    config = selector.EntitySelectorConfig(domain=domain)
+def _entity(
+    domain: str | list[str], device_class: str | None = None, multiple: bool = False
+) -> selector.EntitySelector:
+    config = selector.EntitySelectorConfig(domain=domain, multiple=multiple)
     if device_class:
         config["device_class"] = device_class
     return selector.EntitySelector(config)
@@ -128,6 +131,7 @@ BATTERY_SCHEMA = vol.Schema(
         vol.Optional(CONF_EXPORT_ENTITY): _entity("sensor", "power"),
         vol.Optional(CONF_EXPORT_INVERT): selector.BooleanSelector(),
         vol.Optional(CONF_CAR_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_EXTRA_LOADS): _entity("sensor", "power", multiple=True),
         vol.Optional(CONF_MAX_CHARGE_W): _number(0, 100000, 100, "W"),
         vol.Optional(CONF_CAPACITY_KWH): _number(0.5, 2000, 0.1, "kWh"),
         vol.Optional(CONF_HOUSE_KW): _number(0, 100, 0.1, "kW"),
@@ -334,15 +338,22 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
             data = {k: v for k, v in current.items() if k in OPTION_KEYS and k not in BATTERY_KEYS}
             for key in BATTERY_KEYS:
                 value = user_input.get(key)
-                if value not in (None, ""):
+                if value not in (None, "", []):
                     data[key] = value
             return self.async_create_entry(title="", data=data)
+        detected: dict[str, Any] = {}
+        if not current.get(CONF_BAT_LIMIT_ENTITY):
+            # first time: pre-fill what was found in Home Assistant
+            from .detect import detect_entities  # noqa: PLC0415
+
+            detected = detect_entities(self.hass)["found"]
         return self.async_show_form(
             step_id="battery",
             data_schema=self.add_suggested_values_to_schema(
                 BATTERY_SCHEMA,
                 {
                     **BATTERY_DEFAULTS,
+                    **detected,
                     **{
                         k: v
                         for k, v in current.items()
