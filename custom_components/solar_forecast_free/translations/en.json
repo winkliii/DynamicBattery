@@ -321,7 +321,7 @@
     },
     "number": {
       "export_threshold_w": {
-        "name": "Export threshold"
+        "name": "Export threshold (when the optimisation is on)"
       },
       "forecast_threshold_kwh": {
         "name": "Daily forecast threshold"

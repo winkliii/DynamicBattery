@@ -162,6 +162,9 @@ def decide(inp: BatteryInputs, par: BatteryParams) -> BatteryDecision:
             "forecast_remaining_p10_kwh": inp.forecast_remaining_p10_kwh,
             "data_valid": valid,
             "good_day": good_day,
+            "export_w": round(export),
+            "battery_charge_w": round(charging),
+            "export_threshold_w": par.export_threshold_w,
         },
     )
 

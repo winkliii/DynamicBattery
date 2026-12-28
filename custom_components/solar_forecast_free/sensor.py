@@ -409,6 +409,9 @@ def _status_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
         "consumption_kw": d.get("consumption_kw"),
         "forecast_today_kwh": d.get("forecast_today_kwh"),
         "forecast_remaining_p10_kwh": d.get("forecast_remaining_p10_kwh"),
+        "export_w": d.get("export_w"),
+        "battery_charge_w": d.get("battery_charge_w"),
+        "export_threshold_w": d.get("export_threshold_w"),
         "last_set": info["last_set"],
         "last_error": info["last_error"],
     }

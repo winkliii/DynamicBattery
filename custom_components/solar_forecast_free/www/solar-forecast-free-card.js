@@ -8,7 +8,7 @@ const TXT = {
   ro: {
     title: "Optimizare încărcare baterie", opt: "Optimizare", settings: "Setări",
     on: "Pornită.", off: "Oprită.", offText: "Bateria se încarcă normal.",
-    onText: (inj, fc) => `Intervine când injecția trece de ${inj} și prognoza zilei e de cel puțin ${fc} kWh.`,
+    onText: (inj, fc) => `Bateria se încarcă din ce trece de ${inj} trimiși în rețea, cât prognoza zilei e de cel puțin ${fc} kWh și ajunge s-o umple până seara.`,
     state: { delaying: "Amână încărcarea", charging_max: "Încarcă la maxim", night: "Noapte: încărcare la maxim", off: "Oprită" },
     reason: {
       ok: "e destulă producție până la apus", forecast_below_threshold: "prognoza zilei e sub prag",
@@ -21,7 +21,8 @@ const TXT = {
     fcToday: "Prognoză azi", above: "peste pragul de ", below: "sub pragul de ", remaining: "Rămas azi", p10: "P10",
     gainTitle: "Câștig din optimizare", estimated: "estimat", today: "Azi", month: "Luna aceasta", total: "Total",
     chart: "câștig zilnic, kWh · ultimele 30 de zile", now: "azi",
-    setTitle: "Setări optimizare", expThr: "Prag injecție", expThrD: "de la ce putere trimisă în rețea intervine",
+    setTitle: "Setări optimizare", expThr: "Prag injecție (când optimizarea e pornită)", expThrD: "cât lași să plece în rețea; ce trece peste merge în baterie. Pune-l sub limita de injecție a invertorului (rezervă ~2 kW). Nu e încărcarea din rețea.",
+    live: (e, b, p, tgt) => `<br><span class="m">Acum: trimiți în rețea ${e}, bateria ia ${b}. Ce trece de ${p} merge în baterie → limita de încărcare ${tgt}. Se recalculează mereu după producție și prognoză; dacă prognoza nu mai ajunge să umple bateria, trece pe încărcare la maxim.</span>`,
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
     socBackup: "Rezervă pentru backup", socBackupD: "nu se descarcă sub ea cât e rețea (invertor)",
@@ -118,7 +119,7 @@ const TXT = {
   en: {
     title: "Battery charge optimisation", opt: "Optimisation", settings: "Settings",
     on: "On.", off: "Off.", offText: "The battery charges normally.",
-    onText: (inj, fc) => `Acts when export exceeds ${inj} and the day's forecast is at least ${fc} kWh.`,
+    onText: (inj, fc) => `The battery charges from whatever exceeds ${inj} sent to the grid, while the day's forecast is at least ${fc} kWh and is enough to fill it by evening.`,
     state: { delaying: "Delaying the charge", charging_max: "Charging at full power", night: "Night: full power", off: "Off" },
     reason: {
       ok: "enough production left until sunset", forecast_below_threshold: "the day's forecast is below the threshold",
@@ -131,7 +132,8 @@ const TXT = {
     fcToday: "Forecast today", above: "above the threshold of ", below: "below the threshold of ", remaining: "Remaining today", p10: "P10",
     gainTitle: "Gain from optimisation", estimated: "estimated", today: "Today", month: "This month", total: "Total",
     chart: "daily gain, kWh · last 30 days", now: "today",
-    setTitle: "Optimisation settings", expThr: "Export threshold", expThrD: "grid export at which it acts",
+    setTitle: "Optimisation settings", expThr: "Export threshold (when the optimisation is on)", expThrD: "how much you let go to the grid; anything above goes into the battery. Keep it below the inverter's export limit (~2 kW margin). Not grid charging.",
+    live: (e, b, p, tgt) => `<br><span class="m">Now: exporting ${e}, the battery takes ${b}. Anything above ${p} goes into the battery → charge limit ${tgt}. Recalculated all the time from production and the forecast; if the forecast can no longer fill the battery, it charges at full power.</span>`,
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
     socBackup: "Backup reserve", socBackupD: "not discharged below this while the grid is up (inverter)",
@@ -514,6 +516,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       st += `<br><span class="m">${esc(t.state[sv])}${reason && t.reason[reason] ? " – " + esc(t.reason[reason]) : ""}`;
       if (at.needed_kwh !== undefined && at.available_kwh !== undefined && sv !== "night") st += t.detail(fmtN(at.needed_kwh), fmtN(at.available_kwh), fmtN(at.hours_to_sunset));
       st += "</span>";
+      if (sv === "delaying" && at.export_w !== undefined) st += t.live(fmtW(at.export_w), fmtW(at.battery_charge_w), fmtW(at.export_threshold_w ?? pinj), fmtW(at.target_w));
     }
     if (at.last_error) st += `<br><span class="m" style="color:${C.imp}">${esc(at.last_error)}</span>`;
     $("st").innerHTML = st;
