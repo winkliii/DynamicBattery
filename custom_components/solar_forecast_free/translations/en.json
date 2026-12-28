@@ -64,7 +64,8 @@
           "house_load_entity": "House load power (for the gain)",
           "export_limit_kw": "Grid export limit (for the gain)",
           "price_entity": "Export price entity (for the gain)",
-          "price": "Export price per kWh (for the gain)"
+          "price": "Export price per kWh (for the gain)",
+          "notify_recommendation": "Notify when turning it on is recommended"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -76,7 +77,8 @@
           "safety_factor": "Remaining P10 forecast must cover the missing battery energy times this.",
           "reserve_hours": "Charge at full power when sunset is closer than this.",
           "min_step_w": "The limit only changes by at least this (or to 0 / max).",
-          "price": "Used when no entity is chosen."
+          "price": "Used when no entity is chosen.",
+          "notify_recommendation": "A notification once a day while the optimisation is off and the forecast shows production that would be cut."
         }
       },
       "forecast": {
@@ -266,6 +268,18 @@
           "forecast_insufficient": "Not enough production left",
           "ok": "Enough production left"
         }
+      },
+      "optimization_recommendation": {
+        "name": "Optimisation recommendation",
+        "state": {
+          "recommended": "Recommended",
+          "not_needed": "Not needed",
+          "battery_not_full": "Battery would not fill",
+          "unknown": "Unknown"
+        }
+      },
+      "optimization_expected_gain": {
+        "name": "Expected gain (next days)"
       }
     },
     "switch": {

@@ -26,6 +26,14 @@ const TXT = {
     lastSet: "Ultima schimbare a limitei", never: "niciodată", notConfigured: "Optimizarea bateriei nu e configurată încă. Apasă ⚙ Setări și alege entitățile invertorului și ale bateriei.",
     save: "Salvează", cancel: "Renunță", saving: "Se salvează…", saved: "Salvat. Integrarea se reîncarcă.", adminOnly: "Doar un administrator poate schimba setările.",
     noForecast: "Nu găsesc integrarea Dynamic Battery.",
+    rec: {
+      recommended: (g, m, d) => `<b>Recomandat: pornește optimizarea.</b> În următoarele zile s-ar pierde producție la limita invertorului / de injecție; amânând încărcarea salvezi aproximativ <b>${g} kWh</b>${m} în ${d} zile, iar bateria se umple tot până la apus.`,
+      not_needed: "Optimizarea nu e necesară în următoarele zile: prognoza nu arată producție care s-ar pierde.",
+      battery_not_full: (g) => `S-ar salva ${g} kWh, dar bateria n-ar mai apuca să se umple până la apus. Mai bine lași încărcarea normală.`,
+      on: (g) => `Câștig estimat în următoarele zile: <b>${g} kWh</b>.`,
+      start: "Pornește",
+      days: "Pe zile",
+    },
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
     f: {
@@ -45,7 +53,7 @@ const TXT = {
       capacity_kwh: ["Capacitatea bateriei (kWh)", ""], house_kw: ["Consumul mediu al casei (kW)", ""],
       safety_factor: ["Factor de siguranță", ""], reserve_hours: ["Ore de rezervă până la apus", ""],
       min_step_w: ["Pasul minim (W)", "Limita se schimbă doar cu cel puțin atât."], car_threshold_w: ["Prag mașină (W)", "Peste această putere se consideră că mașina se încarcă."],
-      battery_interval_s: ["Interval (secunde)", ""], show_panel: ["Arată pagina în bara laterală", ""],
+      battery_interval_s: ["Interval (secunde)", ""], show_panel: ["Arată pagina în bara laterală", ""], notify_recommendation: ["Notificare când e recomandată pornirea", "O dată pe zi, cât optimizarea e oprită."],
     },
   },
   en: {
@@ -69,6 +77,14 @@ const TXT = {
     lastSet: "Last limit change", never: "never", notConfigured: "Battery optimisation is not configured yet. Press ⚙ Settings and choose the inverter and battery entities.",
     save: "Save", cancel: "Cancel", saving: "Saving…", saved: "Saved. The integration reloads.", adminOnly: "Only an administrator can change the settings.",
     noForecast: "Dynamic Battery integration not found.",
+    rec: {
+      recommended: (g, m, d) => `<b>Recommended: turn the optimisation on.</b> In the next days production would be cut at the inverter / export limit; delaying the charge saves about <b>${g} kWh</b>${m} over ${d} days, and the battery still fills before sunset.`,
+      not_needed: "The optimisation is not needed in the next days: the forecast shows no production that would be cut.",
+      battery_not_full: (g) => `It would save ${g} kWh, but the battery would not fill before sunset. Better keep the normal charging.`,
+      on: (g) => `Expected gain in the next days: <b>${g} kWh</b>.`,
+      start: "Turn on",
+      days: "Per day",
+    },
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
     f: {
@@ -88,7 +104,7 @@ const TXT = {
       capacity_kwh: ["Battery capacity (kWh)", ""], house_kw: ["Average house load (kW)", ""],
       safety_factor: ["Safety factor", ""], reserve_hours: ["Reserve hours before sunset", ""],
       min_step_w: ["Minimum step (W)", "The limit only changes by at least this."], car_threshold_w: ["Car threshold (W)", "Above this the car counts as charging."],
-      battery_interval_s: ["Interval (seconds)", ""], show_panel: ["Show the page in the sidebar", ""],
+      battery_interval_s: ["Interval (seconds)", ""], show_panel: ["Show the page in the sidebar", ""], notify_recommendation: ["Notify when turning it on is recommended", "Once a day, while the optimisation is off."],
     },
   },
 };
@@ -110,6 +126,7 @@ const FIELDS = [
   ["par", "car_threshold_w", { number: { min: 0, max: 22000, step: 50, mode: "box", unit_of_measurement: "W" } }, 300],
   ["par", "battery_interval_s", { number: { min: 30, max: 900, step: 10, mode: "box", unit_of_measurement: "s" } }, 120],
   ["par", "show_panel", { boolean: {} }, true],
+  ["par", "notify_recommendation", { boolean: {} }, true],
   ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "house_load_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "export_limit_kw", { number: { min: 0, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } }],
@@ -132,7 +149,8 @@ async function sffLoadHaElements() {
   return !!customElements.get("ha-selector");
 }
 
-const CSS = `:host{display:block}.w{display:flex;flex-direction:column;gap:12px}ha-card{padding:18px}
+const CSS = `.rec{margin:10px 0 2px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;cursor:pointer}.rec .btn{margin-left:6px;vertical-align:middle}.rec.go{background:rgba(52,168,83,.14);border:1px solid rgba(52,168,83,.45)}.rec.ok{background:rgba(52,168,83,.08)}.rec.wa{background:rgba(232,113,10,.12);border:1px solid rgba(232,113,10,.4)}.rec.no{background:var(--secondary-background-color,rgba(127,127,127,.1));color:var(--secondary-text-color)}
+:host{display:block}.w{display:flex;flex-direction:column;gap:12px}ha-card{padding:18px}
 .m{font-size:12px;color:var(--secondary-text-color)}.h{font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
 .btn{border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);border-radius:18px;padding:6px 12px;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
@@ -214,6 +232,7 @@ class SolarForecastFreeCard extends HTMLElement {
       fc: ent.forecast_today, fcr: ent.forecast_remaining_today, gp: ent.optimization_gain_power,
       gd: ent.optimization_gain_today, gdl: ent.optimization_gain_money_today, gm: ent.optimization_gain_month,
       gml: ent.optimization_gain_money_month, gt: ent.optimization_gain_energy, gtl: ent.optimization_gain_money_total,
+      rec: ent.optimization_recommendation,
       pinj: ent.export_threshold_w, pfc: ent.forecast_threshold_kwh, price: b.price_entity,
     };
     this._binv = !!b.battery_power_invert;
@@ -246,7 +265,7 @@ class SolarForecastFreeCard extends HTMLElement {
     r.innerHTML = `<style>${CSS}</style><div class="w">
 <ha-card>${head}
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
-<div class="st" id="st"></div>
+<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div></div></ha-card>
 <ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
@@ -285,6 +304,8 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     if (p.find((n) => n.id === "dlgin")) return;
     const stp = p.find((n) => n.dataset && n.dataset.step);
     if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
+    if (has("recon") && this._E?.en) { this._hass.callService("switch", "turn_on", { entity_id: this._E.en }); return; }
+    if (p.find((n) => n.id === "rec")) { this._more("rec"); return; }
     if (has("en") && this._E?.en) { this._hass.callService("switch", "toggle", { entity_id: this._E.en }); return; }
     const k = p.find((n) => n.dataset && n.dataset.k);
     if (k) this._more(k.dataset.k);
@@ -299,6 +320,25 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
       this._hass.callService("number", "set_value", { entity_id: this._E[k], value: this._pend[k] });
       setTimeout(() => { delete this._pend[k]; this._update(); }, 2500);
     }, 800);
+  }
+
+  _updRec(en) {
+    const box = this.shadowRoot.getElementById("rec"), t = this._t.rec, s = this._s("rec");
+    if (!box) return;
+    const v = s?.state, a = s?.attributes || {};
+    if (!s || !v || v === "unknown") { box.style.display = "none"; return; }
+    const g = fmtN(a.expected_gain_kwh ?? 0, 1);
+    const cur = this._hass.config?.currency || "";
+    const m = a.expected_gain_money ? ` (${fmtN(a.expected_gain_money, 2)} ${cur})` : "";
+    let html, cls;
+    if (en) { html = t.on(g); cls = "ok"; }
+    else if (v === "recommended") { html = t.recommended(g, m, a.days_worth_it ?? 0) + ` <button class="btn p" id="recon">${t.start}</button>`; cls = "go"; }
+    else if (v === "battery_not_full") { html = t.battery_not_full(g); cls = "wa"; }
+    else { html = t.not_needed; cls = "no"; }
+    const days = (a.days || []).filter((d) => d.gain_kwh > 0).map((d) => `${new Date(d.date).toLocaleDateString(this._hass.locale?.language || "ro", { weekday: "short", day: "numeric" })}: ${fmtN(d.gain_kwh, 1)} kWh`).join(" · ");
+    box.className = "rec " + cls;
+    box.innerHTML = html + (days ? `<div class="m" style="margin-top:4px">${t.days}: ${esc(days)}</div>` : "");
+    box.style.display = "";
   }
 
   _update() {
@@ -318,6 +358,7 @@ ${sr("pinj", t.expThr, t.expThrD)}${sr("pfc", t.fcThr, t.fcThrD)}<div class="sr"
     }
     if (at.last_error) st += `<br><span class="m" style="color:${C.imp}">${esc(at.last_error)}</span>`;
     $("st").innerHTML = st;
+    this._updRec(en);
 
     const soc = this._v("soc");
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";

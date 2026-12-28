@@ -28,6 +28,10 @@ from .battery import (
     REASON_OK,
     REASON_SUNSET,
     REASON_SWITCHED_OFF,
+    REC_NOT_FULL,
+    REC_NOT_NEEDED,
+    REC_RECOMMENDED,
+    REC_UNKNOWN,
     STATE_CHARGING,
     STATE_DELAYING,
     STATE_NIGHT,
@@ -390,6 +394,7 @@ class BatterySensorDescription(SensorEntityDescription):
 
     value: Callable[[BatteryOptimizer], Any]
     money: bool = False
+    attrs: Callable[[BatteryOptimizer], dict[str, Any]] | None = None
 
 
 def _status_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
@@ -409,7 +414,27 @@ def _status_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
     }
 
 
+def _rec_attrs(opt: BatteryOptimizer) -> dict[str, Any]:
+    return {k: v for k, v in opt.recommendation.items() if k != "state"}
+
+
 BATTERY_SENSORS: tuple[BatterySensorDescription, ...] = (
+    BatterySensorDescription(
+        key="optimization_recommendation",
+        translation_key="optimization_recommendation",
+        device_class=SensorDeviceClass.ENUM,
+        options=[REC_RECOMMENDED, REC_NOT_NEEDED, REC_NOT_FULL, REC_UNKNOWN],
+        value=lambda o: o.recommendation.get("state"),
+        attrs=_rec_attrs,
+    ),
+    BatterySensorDescription(
+        key="optimization_expected_gain",
+        translation_key="optimization_expected_gain",
+        device_class=SensorDeviceClass.ENERGY,
+        native_unit_of_measurement=UnitOfEnergy.KILO_WATT_HOUR,
+        suggested_display_precision=1,
+        value=lambda o: o.recommendation.get("expected_gain_kwh"),
+    ),
     BatterySensorDescription(
         key="battery_optimization_status",
         translation_key="battery_optimization_status",
@@ -522,4 +547,6 @@ class BatterySensor(SolarForecastEntity, SensorEntity):
         """Details of the decision on the status sensor."""
         if self.entity_description.key == "battery_optimization_status":
             return _status_attrs(self._opt)
+        if self.entity_description.attrs is not None:
+            return self.entity_description.attrs(self._opt)
         return None

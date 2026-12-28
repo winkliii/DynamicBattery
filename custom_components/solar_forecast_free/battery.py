@@ -183,3 +183,121 @@ def gain_power_w(
         return 0.0
     excess = max(pv_w - min(limits), 0.0)
     return round(min(charging, excess))
+
+
+# ----------------------------------------------------------------- recommendation
+REC_RECOMMENDED = "recommended"
+REC_NOT_NEEDED = "not_needed"
+REC_NOT_FULL = "battery_not_full"
+REC_UNKNOWN = "unknown"
+
+MIN_GAIN_KWH = 0.5  # below this a day is not worth delaying the charge
+SOC_TOLERANCE = 2.0  # % the optimised day may end below the normal one
+
+
+@dataclass(frozen=True, slots=True)
+class SimPeriod:
+    """One forecast period for the simulation."""
+
+    start_h: float  # hours from the start of the simulation
+    hours: float  # length of the period
+    pv_kw: float  # DC production (P50, calibrated, before inverter clipping)
+    p10_kw: float  # pessimistic production (for the safety check)
+
+
+@dataclass(frozen=True, slots=True)
+class SimResult:
+    """One simulated day, with and without delaying the charge."""
+
+    pv_kwh: float
+    lost_normal_kwh: float
+    lost_optimised_kwh: float
+    soc_end_normal: float
+    soc_end_optimised: float
+    delayed_hours: float
+
+    @property
+    def gain_kwh(self) -> float:
+        """Production saved by the optimisation."""
+        return max(self.lost_normal_kwh - self.lost_optimised_kwh, 0.0)
+
+
+def simulate_day(
+    periods: list[SimPeriod],
+    par: BatteryParams,
+    inverter_kw: float | None,
+    export_limit_kw: float | None,
+    start_soc: float,
+    sunset_h: float,
+    forecast_day_kwh: float,
+) -> SimResult:
+    """Simulate the battery on one day from the forecast.
+
+    Normal: the battery takes the PV surplus as soon as there is one, until it
+    is full; what the inverter / grid cannot take after that is lost.
+    Optimised: while the same conditions as `decide` hold, the battery takes
+    only the surplus above the export threshold (and always what could not be
+    exported); otherwise it charges like normal.
+    """
+    cap = max(par.capacity_kwh, 0.1)
+    max_kw = par.max_charge_w / 1000
+    house = par.house_kw
+    out_caps = [v for v in (inverter_kw,) if v]
+    if export_limit_kw is not None:
+        out_caps.append(export_limit_kw + house)
+    out_cap = min(out_caps) if out_caps else math.inf
+    threshold = par.export_threshold_w / 1000
+    good_day = forecast_day_kwh >= par.forecast_threshold_kwh
+
+    def run(optimised: bool) -> tuple[float, float, float]:
+        stored = cap * min(max(start_soc, 0.0), 100.0) / 100
+        lost = 0.0
+        delayed = 0.0
+        for i, per in enumerate(periods):
+            room = max(cap - stored, 0.0) / per.hours
+            surplus = max(per.pv_kw - house, 0.0)
+            charge = min(max_kw, surplus, room)
+            if optimised and good_day:
+                left = sunset_h - per.start_h
+                p10_left = sum(q.p10_kw * q.hours for q in periods[i:] if q.start_h < sunset_h)
+                needed = cap - stored
+                if (
+                    left > par.reserve_hours
+                    and p10_left - house * max(left, 0.0) >= needed * par.safety_factor
+                ):
+                    wanted = max(surplus - threshold, per.pv_kw - out_cap, 0.0)
+                    charge = min(max_kw, wanted, room)
+                    delayed += per.hours
+            stored += charge * per.hours
+            lost += max(per.pv_kw - charge - out_cap, 0.0) * per.hours
+        return lost, stored / cap * 100, delayed
+
+    lost_n, soc_n, _ = run(False)
+    lost_o, soc_o, delayed = run(True)
+    return SimResult(
+        pv_kwh=sum(p.pv_kw * p.hours for p in periods),
+        lost_normal_kwh=lost_n,
+        lost_optimised_kwh=lost_o,
+        soc_end_normal=soc_n,
+        soc_end_optimised=soc_o,
+        delayed_hours=delayed,
+    )
+
+
+def recommend(days: list[SimResult | None]) -> str:
+    """Overall recommendation from today (remaining) and the next days."""
+    known = [d for d in days if d is not None]
+    if not known:
+        return REC_UNKNOWN
+    worth = [d for d in known if d.gain_kwh >= MIN_GAIN_KWH]
+    if not worth:
+        return REC_NOT_NEEDED
+    if any(d.soc_end_optimised >= d.soc_end_normal - SOC_TOLERANCE for d in worth):
+        return REC_RECOMMENDED
+    return REC_NOT_FULL
+
+
+def next_morning_soc(soc_end: float, par: BatteryParams, night_hours: float) -> float:
+    """State of charge in the morning after the night's consumption."""
+    used = par.house_kw * max(night_hours, 0.0) / max(par.capacity_kwh, 0.1) * 100
+    return max(soc_end - used, 10.0)

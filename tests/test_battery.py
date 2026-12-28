@@ -143,3 +143,77 @@ def test_gain_power() -> None:
     assert gain_power_w(False, 9500, 900, 2000, 8800, 7200) == 0
     assert gain_power_w(True, 5000, 900, 2000, 8800, 7200) == 0
     assert gain_power_w(True, None, 900, 2000, 8800, 7200) == 0
+
+
+# ------------------------------------------------------------ recommendation
+import math  # noqa: E402
+
+from custom_components.solar_forecast_free.battery import (  # noqa: E402
+    MIN_GAIN_KWH,
+    REC_NOT_FULL,
+    REC_NOT_NEEDED,
+    REC_RECOMMENDED,
+    REC_UNKNOWN,
+    SimPeriod,
+    SimResult,
+    next_morning_soc,
+    recommend,
+    simulate_day,
+)
+
+
+def _day(peak_kw: float) -> list[SimPeriod]:
+    out = []
+    for i in range(96):
+        h = i / 4
+        pv = peak_kw * math.exp(-(((h - 13) / 3.6) ** 2)) if 5 < h < 21 else 0.0
+        out.append(SimPeriod(h, 0.25, pv, pv * 0.75))
+    return out
+
+
+def _total(periods: list[SimPeriod]) -> float:
+    return sum(p.pv_kw * p.hours for p in periods)
+
+
+def test_sunny_day_saves_production_and_fills_the_battery() -> None:
+    day = _day(11)  # 14 kWp in June, 70 kWh
+    r = simulate_day(day, P, 8.8, 7.2, 20, 20.9, _total(day))
+    assert r.lost_normal_kwh > 5
+    assert r.gain_kwh > 5
+    assert r.soc_end_optimised == pytest.approx(100)
+    assert r.delayed_hours > 0
+    assert recommend([r]) == REC_RECOMMENDED
+
+
+def test_no_loss_means_not_needed() -> None:
+    day = _day(6)
+    r = simulate_day(day, P, 8.8, 7.2, 20, 20.9, _total(day))
+    assert r.lost_normal_kwh == 0
+    assert recommend([r]) == REC_NOT_NEEDED
+
+
+def test_below_the_daily_threshold_nothing_is_delayed() -> None:
+    day = _day(11)
+    r = simulate_day(day, replace(P, forecast_threshold_kwh=200), 8.8, 7.2, 20, 20.9, _total(day))
+    assert r.delayed_hours == 0 and r.gain_kwh == 0
+
+
+def test_no_export_limit_only_inverter_clipping() -> None:
+    day = _day(11)
+    r = simulate_day(day, P, 8.8, None, 20, 20.9, _total(day))
+    assert r.lost_normal_kwh > 0  # above 8.8 kW + house
+    assert r.gain_kwh >= 0
+
+
+def test_battery_would_not_fill() -> None:
+    worth = SimResult(60, 6, 1, 100, 80, 5)
+    assert worth.gain_kwh == 5
+    assert recommend([worth]) == REC_NOT_FULL
+    assert recommend([SimResult(60, MIN_GAIN_KWH / 2, 0, 100, 100, 1)]) == REC_NOT_NEEDED
+    assert recommend([None]) == REC_UNKNOWN
+    assert recommend([]) == REC_UNKNOWN
+
+
+def test_morning_soc() -> None:
+    assert next_morning_soc(100, P, 10) == pytest.approx(60)  # 0.8 kW x 10 h of 20 kWh
+    assert next_morning_soc(20, P, 12) == 10

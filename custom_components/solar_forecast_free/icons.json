@@ -87,6 +87,12 @@
       },
       "optimization_gain_money_total": {
         "default": "mdi:cash-multiple"
+      },
+      "optimization_recommendation": {
+        "default": "mdi:lightbulb-on-outline"
+      },
+      "optimization_expected_gain": {
+        "default": "mdi:chart-line"
       }
     },
     "switch": {

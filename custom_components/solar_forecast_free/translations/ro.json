@@ -64,7 +64,8 @@
           "house_load_entity": "Consumul casei (pentru câștig)",
           "export_limit_kw": "Limita de injecție în rețea (pentru câștig)",
           "price_entity": "Entitatea cu prețul energiei injectate (pentru câștig)",
-          "price": "Prețul energiei injectate pe kWh (pentru câștig)"
+          "price": "Prețul energiei injectate pe kWh (pentru câștig)",
+          "notify_recommendation": "Notificare când e recomandată pornirea"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -76,7 +77,8 @@
           "safety_factor": "Prognoza P10 rămasă trebuie să acopere de atâtea ori energia care lipsește bateriei.",
           "reserve_hours": "Mai aproape de apus se încarcă la maxim.",
           "min_step_w": "Limita se schimbă doar cu cel puțin atât (sau la 0 / maxim).",
-          "price": "Folosit dacă nu alegi o entitate."
+          "price": "Folosit dacă nu alegi o entitate.",
+          "notify_recommendation": "O notificare pe zi, cât optimizarea e oprită și prognoza arată producție care s-ar pierde."
         }
       },
       "forecast": {
@@ -266,6 +268,18 @@
           "forecast_insufficient": "Nu mai e destulă producție",
           "ok": "E destulă producție"
         }
+      },
+      "optimization_recommendation": {
+        "name": "Recomandare optimizare",
+        "state": {
+          "recommended": "Recomandată",
+          "not_needed": "Nu e necesară",
+          "battery_not_full": "Bateria nu s-ar umple",
+          "unknown": "Necunoscut"
+        }
+      },
+      "optimization_expected_gain": {
+        "name": "Câștig estimat (următoarele zile)"
       }
     },
     "switch": {

@@ -177,6 +177,25 @@ Apoi pornești **comutatorul „Optimizare baterie”** (după instalare e oprit
 > oprirea comutatorului, la apus, noaptea și la oprirea integrării, limita
 > revine la maxim.
 
+### O pornesc? — recomandarea
+
+Integrarea simulează ziua de azi (de acum încolo) și zilele următoare, cu
+prognoza, orientările tale, limita invertorului, limita de injecție, consumul
+casei și bateria: o dată **normal** (bateria se încarcă imediat ce e surplus) și
+o dată **cu optimizarea**. Producția pe care invertorul / rețeaua n-o mai pot
+prelua după ce bateria e plină se pierde; diferența dintre cele două este
+câștigul.
+
+* „Recomandare optimizare”: **recomandată** (o zi salvează cel puțin 0,5 kWh și
+  bateria se umple tot până la apus), **nu e necesară**, **bateria nu s-ar
+  umple**, necunoscut. Detaliile pe zile sunt în atribute.
+* „Câștig estimat (următoarele zile)” în kWh.
+* Cât comutatorul e oprit și pornirea e recomandată, apare o notificare o dată
+  pe zi (se poate opri din setări), iar pe pagină o bandă verde cu butonul
+  **Pornește**.
+
+Doar recomandă; nu pornește singură optimizarea.
+
 ### Regulile
 
 La fiecare 2 minute (se poate schimba):

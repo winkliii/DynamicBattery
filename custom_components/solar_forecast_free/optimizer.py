@@ -7,14 +7,28 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.components import persistent_notification
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_track_sunset, async_track_time_interval
 from homeassistant.helpers.storage import Store
-from homeassistant.helpers.sun import get_astral_event_next, is_up
+from homeassistant.helpers.sun import get_astral_event_date, get_astral_event_next, is_up
 from homeassistant.util import dt as dt_util
 
-from .battery import BatteryDecision, BatteryInputs, BatteryParams, decide, gain_power_w
+from .battery import (
+    REC_RECOMMENDED,
+    REC_UNKNOWN,
+    BatteryDecision,
+    BatteryInputs,
+    BatteryParams,
+    SimPeriod,
+    SimResult,
+    decide,
+    gain_power_w,
+    next_morning_soc,
+    recommend,
+    simulate_day,
+)
 from .const import (
     CONF_BAT_INTERVAL,
     CONF_BAT_LIMIT_ENTITY,
@@ -30,8 +44,10 @@ from .const import (
     CONF_HOUSE_KW,
     CONF_INVERTER_KW,
     CONF_LOAD_ENTITY,
+    CONF_MAX_AC_KW,
     CONF_MAX_CHARGE_W,
     CONF_MIN_STEP_W,
+    CONF_NOTIFY_RECOMMEND,
     CONF_PRICE,
     CONF_PRICE_ENTITY,
     CONF_PV_POWER_ENTITY,
@@ -53,6 +69,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 GAIN_TICK = timedelta(seconds=30)
+REC_DAYS = 7
+DEFAULT_START_SOC = 20.0
 POWER_UNITS = {"w": 1.0, "kw": 1000.0, "mw": 1_000_000.0}
 
 
@@ -100,6 +118,8 @@ class BatteryOptimizer:
         self._day = ""
         self._month = ""
         self._gain_at: datetime | None = None
+        self.recommendation: dict[str, Any] = {"state": REC_UNKNOWN, "days": []}
+        self._notified_day = ""
         self._listeners: list[Callable[[], None]] = []
         self._unsub: list[CALLBACK_TYPE] = []
 
@@ -143,6 +163,7 @@ class BatteryOptimizer:
         self.money.update(saved.get("money", {}))
         self._day = saved.get("day", "")
         self._month = saved.get("month", "")
+        self._notified_day = saved.get("notified_day", "")
         interval = timedelta(seconds=int(self.cfg.get(CONF_BAT_INTERVAL, DEFAULT_BAT_INTERVAL)))
         self._unsub.append(async_track_time_interval(self.hass, self._tick_timer, interval))
         self._unsub.append(async_track_time_interval(self.hass, self._gain_timer, GAIN_TICK))
@@ -179,6 +200,7 @@ class BatteryOptimizer:
                 "money": self.money,
                 "day": self._day,
                 "month": self._month,
+                "notified_day": self._notified_day,
             }
         )
 
@@ -261,7 +283,134 @@ class BatteryOptimizer:
         self.decision = decision
         if decision.apply:
             await self._set_limit(decision.target_w)
+        try:
+            self.recommendation = self.compute_recommendation()
+        except Exception:  # noqa: BLE001 - never break the control loop for it
+            _LOGGER.exception("Battery recommendation failed")
+        await self._recommend_notification()
         self._notify()
+
+    # -------------------------------------------------------- recommendation
+    def _out_limit_kw(self) -> float | None:
+        values = [
+            float(v)
+            for v in (self.cfg.get(CONF_INVERTER_KW), self.cfg.get(CONF_MAX_AC_KW))
+            if v not in (None, "", 0)
+        ]
+        return min(values) if values else None
+
+    def compute_recommendation(self) -> dict[str, Any]:
+        """Simulate today (from now) and the next days with and without the optimisation."""
+        data = getattr(self.coordinator, "data", None)
+        if data is None or not data.periods:
+            return {"state": REC_UNKNOWN, "days": []}
+        par = self.params
+        export = self.cfg.get(CONF_EXPORT_LIMIT_KW)
+        export_kw = float(export) if export not in (None, "") else None
+        out_kw = self._out_limit_kw()
+        factor = data.factor or 1.0
+        now = dt_util.utcnow()
+        today = dt_util.now().date()
+        soc = _float(self.hass.states.get(self.cfg.get(CONF_BAT_SOC_ENTITY) or ""))
+        start_soc = DEFAULT_START_SOC if soc is None else soc
+        results: list[SimResult | None] = []
+        days: list[dict[str, Any]] = []
+        for offset in range(REC_DAYS):
+            date = today + timedelta(days=offset)
+            day_start = dt_util.as_utc(dt_util.start_of_local_day(date))
+            day_end = dt_util.as_utc(dt_util.start_of_local_day(date + timedelta(days=1)))
+            if data.first is None or data.last is None or data.last < day_end:
+                break
+            sunrise = get_astral_event_date(self.hass, "sunrise", date)
+            sunset = get_astral_event_date(self.hass, "sunset", date)
+            begin = max(now, day_start)
+            if sunset is None or begin >= sunset:
+                continue
+            periods = [
+                SimPeriod(
+                    start_h=(max(per.start, begin) - begin).total_seconds() / 3600,
+                    hours=hours,
+                    pv_kw=per.raw * factor,
+                    p10_kw=per.p10,
+                )
+                for per, hours in data._iter(begin, day_end)  # noqa: SLF001
+            ]
+            res = simulate_day(
+                periods,
+                par,
+                out_kw,
+                export_kw,
+                start_soc,
+                (sunset - begin).total_seconds() / 3600,
+                data.energy(day_start, day_end) if data.first <= day_start else 0.0,
+            )
+            results.append(res)
+            days.append(
+                {
+                    "date": date.isoformat(),
+                    "pv_kwh": round(res.pv_kwh, 2),
+                    "gain_kwh": round(res.gain_kwh, 2),
+                    "lost_without_kwh": round(res.lost_normal_kwh, 2),
+                    "lost_with_kwh": round(res.lost_optimised_kwh, 2),
+                    "soc_end_without": round(res.soc_end_normal),
+                    "soc_end_with": round(res.soc_end_optimised),
+                    "delayed_hours": round(res.delayed_hours, 2),
+                }
+            )
+            daylight = (sunset - sunrise).total_seconds() / 3600 if sunrise is not None else 12.0
+            start_soc = next_morning_soc(res.soc_end_normal, par, 24 - daylight)
+        gain = sum(d["gain_kwh"] for d in days)
+        price = self.price()
+        return {
+            "state": recommend(results),
+            "days": days,
+            "expected_gain_kwh": round(gain, 2),
+            "expected_gain_money": round(gain * price, 2),
+            "days_worth_it": sum(1 for d in days if d["gain_kwh"] >= 0.5),
+            "best_day": max(days, key=lambda d: d["gain_kwh"])["date"] if days else None,
+            "inverter_kw": out_kw,
+            "export_limit_kw": export_kw,
+            "capacity_kwh": par.capacity_kwh,
+            "max_charge_w": par.max_charge_w,
+        }
+
+    def _panel_url(self) -> str:
+        panels = self.hass.data.get(DOMAIN, {}).get("panels", {})
+        return panels.get(self.entry_id, "optimizare-baterie")
+
+    async def _recommend_notification(self) -> None:
+        nid = f"{DOMAIN}_{self.entry_id}_recommendation"
+        rec = self.recommendation
+        if self.enabled or rec.get("state") != REC_RECOMMENDED:
+            if self.enabled:
+                persistent_notification.async_dismiss(self.hass, nid)
+            return
+        if not self.cfg.get(CONF_NOTIFY_RECOMMEND, True):
+            return
+        day = dt_util.now().date().isoformat()
+        if self._notified_day == day:
+            return
+        self._notified_day = day
+        await self._save()
+        gain, money = rec.get("expected_gain_kwh", 0), rec.get("expected_gain_money", 0)
+        worth = rec.get("days_worth_it", 0)
+        if (self.hass.config.language or "en").startswith("ro"):
+            title = "Optimizarea bateriei e recomandată"
+            msg = (
+                f"În următoarele zile prognoza arată producție care s-ar pierde la limita "
+                f"invertorului / de injecție. Cu încărcarea amânată se salvează aproximativ "
+                f"**{gain:.1f} kWh** ({money:.2f}) în {worth} zile, iar bateria se umple tot până la apus.\n\n"
+                f"Pornește comutatorul „Optimizare baterie” din pagina [Optimizare baterie](/{self._panel_url()})."
+            )
+        else:
+            title = "Battery optimisation recommended"
+            msg = (
+                f"The forecast for the next days shows production that would be cut at the "
+                f"inverter / export limit. Delaying the charge saves about **{gain:.1f} kWh** "
+                f"({money:.2f}) over {worth} days, and the battery still fills before sunset.\n\n"
+                f'Turn on the switch "Battery optimisation" on the [Battery optimisation](/{self._panel_url()}) page.'
+            )
+        persistent_notification.async_create(self.hass, msg, title=title, notification_id=nid)
 
     async def _set_limit(self, target_w: float) -> None:
         state = self.hass.states.get(self.limit_entity)
@@ -352,6 +501,7 @@ class BatteryOptimizer:
                 "money": self.money,
                 "day": self._day,
                 "month": self._month,
+                "notified_day": self._notified_day,
             },
             60,
         )
@@ -382,4 +532,5 @@ class BatteryOptimizer:
             if self.last_set is None
             else {"at": self.last_set[0].isoformat(), "value_w": self.last_set[1]},
             "last_error": self.last_error,
+            "recommendation": self.recommendation,
         }

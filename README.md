@@ -173,6 +173,25 @@ Then turn on **switch "Battery optimisation"** (it starts off).
 > charge limit. When the switch is turned off, at sunset, at night and when
 > the integration is unloaded, the limit is put back to the maximum.
 
+### Should I turn it on? — the recommendation
+
+The integration simulates today (from now) and the next days, with the
+forecast, your planes, inverter limit, export limit, house consumption and
+battery: once **normally** (the battery charges as soon as there is surplus)
+and once **with the optimisation**. Production that the inverter / grid cannot
+take after the battery is full is lost; the difference between the two runs is
+the gain.
+
+* `sensor.*_optimisation_recommendation`: **recommended** (a day saves at
+  least 0.5 kWh and the battery still fills before sunset), **not needed**,
+  **battery would not fill**, unknown. Per-day details in its attributes.
+* `sensor.*_expected_gain_next_days` (kWh).
+* While the switch is off and it is recommended, a notification is shown once
+  a day (can be turned off in the settings) and the page shows a green box with
+  a **Turn on** button.
+
+It only recommends; it never turns the optimisation on by itself.
+
 ### The rules
 
 Every 2 minutes (configurable):

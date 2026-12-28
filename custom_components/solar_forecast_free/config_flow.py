@@ -49,6 +49,7 @@ from .const import (
     CONF_MAX_CHARGE_W,
     CONF_MIN_STEP_W,
     CONF_NAME,
+    CONF_NOTIFY_RECOMMEND,
     CONF_PRICE,
     CONF_PRICE_ENTITY,
     CONF_PV_POWER_ENTITY,
@@ -136,6 +137,7 @@ BATTERY_SCHEMA = vol.Schema(
         vol.Optional(CONF_CAR_THRESHOLD_W): _number(0, 22000, 50, "W"),
         vol.Optional(CONF_BAT_INTERVAL): _number(30, 900, 10, "s"),
         vol.Optional(CONF_SHOW_PANEL): selector.BooleanSelector(),
+        vol.Optional(CONF_NOTIFY_RECOMMEND): selector.BooleanSelector(),
         vol.Optional(CONF_PV_POWER_ENTITY): _entity("sensor", "power"),
         vol.Optional(CONF_LOAD_ENTITY): _entity("sensor", "power"),
         vol.Optional(CONF_EXPORT_LIMIT_KW): _number(0, 10000, 0.1, "kW"),
@@ -153,6 +155,7 @@ BATTERY_DEFAULTS = {
     CONF_CAR_THRESHOLD_W: DEFAULT_CAR_THRESHOLD_W,
     CONF_BAT_INTERVAL: DEFAULT_BAT_INTERVAL,
     CONF_SHOW_PANEL: True,
+    CONF_NOTIFY_RECOMMEND: True,
 }
 
 

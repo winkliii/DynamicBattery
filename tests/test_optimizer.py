@@ -251,3 +251,38 @@ async def test_options_battery_step(hass: HomeAssistant, mock_api, calls) -> Non
 
 
 assert config_entries  # imported for type hints in older HA
+
+
+async def test_recommendation(hass: HomeAssistant, mock_api, calls) -> None:
+    # 10 kWp, inverter / export capacity 2 kW + house -> production would be cut
+    entry = await _setup(hass, export_limit_kw=2.0)
+    rec = hass.states.get(_eid(hass, entry, "sensor", "optimization_recommendation"))
+    assert rec.state == "recommended", rec.attributes
+    assert rec.attributes["expected_gain_kwh"] > 1
+    assert (
+        rec.attributes["days"][0]["lost_without_kwh"] > rec.attributes["days"][0]["lost_with_kwh"]
+    )
+    gain = hass.states.get(_eid(hass, entry, "sensor", "optimization_expected_gain"))
+    assert float(gain.state) == rec.attributes["expected_gain_kwh"]
+    from homeassistant.components import persistent_notification as pn
+
+    notes = pn._async_get_or_create_notifications(hass)  # noqa: SLF001
+    nid = f"solar_forecast_free_{entry.entry_id}_recommendation"
+    assert nid in notes
+    assert "kWh" in notes[nid]["message"]
+
+    # turning it on removes the notification
+    await hass.services.async_call(
+        "switch",
+        "turn_on",
+        {"entity_id": _eid(hass, entry, "switch", "battery_optimization")},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    assert nid not in pn._async_get_or_create_notifications(hass)  # noqa: SLF001
+
+
+async def test_no_recommendation_when_nothing_is_cut(hass: HomeAssistant, mock_api, calls) -> None:
+    entry = await _setup(hass, export_limit_kw=20.0, inverter_kw=20.0)
+    rec = hass.states.get(_eid(hass, entry, "sensor", "optimization_recommendation"))
+    assert rec.state == "not_needed", rec.attributes
