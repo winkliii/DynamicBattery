@@ -1,0 +1,187 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Solar Forecast Free",
+        "description": "Prognoză PV gratuită din datele meteo Open-Meteo (fără cont, fără cheie API). Alege locația, limita invertorului și primul plan de panouri; celelalte planuri le adaugi apoi din pagina integrării. API-ul gratuit Open-Meteo e doar pentru uz necomercial.",
+        "data": {
+          "title": "Nume",
+          "location": "Locație",
+          "inverter_kw": "Limita AC a invertorului",
+          "max_ac_kw": "Putere AC maximă",
+          "losses": "Pierderi în sistem",
+          "name": "Numele planului",
+          "azimuth": "Azimut",
+          "tilt": "Înclinare",
+          "kwp": "Putere de vârf"
+        },
+        "data_description": {
+          "location": "Unde sunt panourile. Implicit locația din Home Assistant; mută acul pe hartă sau scrie coordonatele.",
+          "inverter_kw": "Puterea AC nominală a invertorului (invertoarelor). Prognoza e tăiată la această valoare. Gol = fără limită.",
+          "max_ac_kw": "Limită în plus, de ex. limita de injecție în rețea. Pune-o doar dacă producția chiar e tăiată la valoarea asta (nu dacă surplusul merge în baterie sau în casă).",
+          "losses": "Cabluri, randamentul invertorului, murdărie, nepotriviri. Pierderile la temperatură și la unghi se calculează separat; de obicei 8–14 %.",
+          "name": "De exemplu Acoperiș sud, Est, Garaj.",
+          "azimuth": "Încotro sunt orientate panourile: 0 = nord, 90 = est, 180 = sud, 270 = vest.",
+          "tilt": "0 = orizontal, 90 = vertical.",
+          "kwp": "Puterea de vârf (DC) a panourilor de pe acest plan."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Locația asta e deja configurată."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Setări",
+        "description": "Schimbările se aplică imediat; planurile de panouri se modifică din pagina integrării.",
+        "data": {
+          "location": "Locație",
+          "inverter_kw": "Limita AC a invertorului",
+          "max_ac_kw": "Putere AC maximă",
+          "losses": "Pierderi în sistem",
+          "temp_coeff": "Coeficient de temperatură al puterii",
+          "albedo": "Reflexia solului (albedo)",
+          "calibration_sensor": "Senzor de calibrare (opțional)",
+          "ensemble_models": "Modele ensemble pentru P10 / P90",
+          "update_minutes": "Interval de actualizare",
+          "forecast_days": "Zile de prognoză"
+        },
+        "data_description": {
+          "location": "Unde sunt panourile. Implicit locația din Home Assistant; mută acul pe hartă sau scrie coordonatele.",
+          "inverter_kw": "Puterea AC nominală a invertorului (invertoarelor). Prognoza e tăiată la această valoare. Gol = fără limită.",
+          "max_ac_kw": "Limită în plus, de ex. limita de injecție în rețea. Pune-o doar dacă producția chiar e tăiată la valoarea asta (nu dacă surplusul merge în baterie sau în casă).",
+          "losses": "Cabluri, randamentul invertorului, murdărie, nepotriviri. Pierderile la temperatură și la unghi se calculează separat; de obicei 8–14 %.",
+          "temp_coeff": "Din fișa tehnică a panoului (Pmax). De obicei: -0,29 (TOPCon / HJT) până la -0,40 (mono PERC mai vechi).",
+          "albedo": "0,2 pentru iarbă sau acoperiș, 0,3 beton deschis, 0,6–0,8 cu zăpadă.",
+          "calibration_sensor": "Producția ta reală: un senzor de energie (kWh, crescător) sau unul de putere cu statistici. O dată pe zi prognoza de ieri se compară cu el și se aplică un factor de corecție (mediana ultimelor 14 zile, între 0,5 și 1,5). Orele la limita invertorului nu se iau în calcul.",
+          "ensemble_models": "Incertitudinea se ia din aceste modele meteo ensemble (toți membrii la un loc). Mai multe modele = mai multe apeluri API. Niciunul = marjă fixă (70 % / 115 %).",
+          "update_minutes": "Minute între descărcări (min. 15). Ensemble-ul se reia la 2 ore.",
+          "forecast_days": "Câte zile înainte se descarcă (cu azi)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "plane": {
+      "entry_type": "Plan de panouri",
+      "initiate_flow": {
+        "user": "Adaugă un plan de panouri"
+      },
+      "abort": {
+        "max_planes": "Poți adăuga cel mult 8 planuri.",
+        "reconfigure_successful": "Planul a fost modificat."
+      },
+      "step": {
+        "user": {
+          "title": "Adaugă un plan de panouri",
+          "data": {
+            "name": "Numele planului",
+            "azimuth": "Azimut",
+            "tilt": "Înclinare",
+            "kwp": "Putere de vârf"
+          },
+          "data_description": {
+            "name": "De exemplu Acoperiș sud, Est, Garaj.",
+            "azimuth": "Încotro sunt orientate panourile: 0 = nord, 90 = est, 180 = sud, 270 = vest.",
+            "tilt": "0 = orizontal, 90 = vertical.",
+            "kwp": "Puterea de vârf (DC) a panourilor de pe acest plan."
+          }
+        },
+        "reconfigure": {
+          "title": "Modifică planul de panouri",
+          "data": {
+            "name": "Numele planului",
+            "azimuth": "Azimut",
+            "tilt": "Înclinare",
+            "kwp": "Putere de vârf"
+          },
+          "data_description": {
+            "name": "De exemplu Acoperiș sud, Est, Garaj.",
+            "azimuth": "Încotro sunt orientate panourile: 0 = nord, 90 = est, 180 = sud, 270 = vest.",
+            "tilt": "0 = orizontal, 90 = vertical.",
+            "kwp": "Puterea de vârf (DC) a panourilor de pe acest plan."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "ensemble_models": {
+      "options": {
+        "icon_seamless": "DWD ICON (40 de membri, 7 zile, foarte bun în Europa)",
+        "ecmwf_ifs025": "ECMWF IFS (51 de membri, 15 zile)",
+        "gfs_seamless": "NOAA GFS (31 de membri, 16 zile)",
+        "gem_global": "Canada GEM (21 de membri, 16 zile)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "forecast_today": {
+        "name": "Prognoză azi"
+      },
+      "forecast_tomorrow": {
+        "name": "Prognoză mâine"
+      },
+      "forecast_day_3": {
+        "name": "Prognoză ziua 3"
+      },
+      "forecast_day_4": {
+        "name": "Prognoză ziua 4"
+      },
+      "forecast_day_5": {
+        "name": "Prognoză ziua 5"
+      },
+      "forecast_day_6": {
+        "name": "Prognoză ziua 6"
+      },
+      "forecast_day_7": {
+        "name": "Prognoză ziua 7"
+      },
+      "forecast_remaining_today": {
+        "name": "Prognoză rămasă azi"
+      },
+      "forecast_this_hour": {
+        "name": "Prognoză ora asta"
+      },
+      "forecast_next_hour": {
+        "name": "Prognoză ora următoare"
+      },
+      "power_now": {
+        "name": "Putere acum"
+      },
+      "power_in_30_minutes": {
+        "name": "Putere peste 30 de minute"
+      },
+      "power_in_1_hour": {
+        "name": "Putere peste o oră"
+      },
+      "peak_forecast_today": {
+        "name": "Vârf de putere azi"
+      },
+      "peak_time_today": {
+        "name": "Ora vârfului azi"
+      },
+      "peak_forecast_tomorrow": {
+        "name": "Vârf de putere mâine"
+      },
+      "peak_time_tomorrow": {
+        "name": "Ora vârfului mâine"
+      },
+      "api_last_polled": {
+        "name": "Ultima descărcare API"
+      },
+      "calibration_factor": {
+        "name": "Factor de calibrare"
+      }
+    }
+  },
+  "services": {
+    "update_forecast": {
+      "name": "Actualizează prognoza",
+      "description": "Descarcă acum o prognoză nouă (tot cel mult o dată la 10 minute, ca să respecte limitele Open-Meteo)."
+    }
+  }
+}

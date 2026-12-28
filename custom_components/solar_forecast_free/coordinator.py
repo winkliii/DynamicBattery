@@ -1,0 +1,419 @@
+"""Data update coordinator: API calls, cache, calibration."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+from datetime import datetime, timedelta
+from statistics import median
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_LATITUDE, CONF_LONGITUDE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
+
+from .api import OpenMeteoClient, OpenMeteoError, OpenMeteoRateLimited
+from .const import (
+    CACHE_MAX_AGE,
+    CALIBRATION_DAYS,
+    CALIBRATION_MAX,
+    CALIBRATION_MIN,
+    CALIBRATION_MIN_DAYS,
+    CONF_ALBEDO,
+    CONF_AZIMUTH,
+    CONF_CALIBRATION_SENSOR,
+    CONF_ENSEMBLE_MODELS,
+    CONF_FORECAST_DAYS,
+    CONF_INVERTER_KW,
+    CONF_KWP,
+    CONF_LOSSES,
+    CONF_MAX_AC_KW,
+    CONF_TEMP_COEFF,
+    CONF_TILT,
+    CONF_UPDATE_MINUTES,
+    DEFAULT_ALBEDO,
+    DEFAULT_ENSEMBLE_MODELS,
+    DEFAULT_FORECAST_DAYS,
+    DEFAULT_LOSSES,
+    DEFAULT_TEMP_COEFF,
+    DEFAULT_UPDATE_MINUTES,
+    DOMAIN,
+    ENSEMBLE_INTERVAL,
+    MIN_API_INTERVAL,
+    MIN_UPDATE_MINUTES,
+    STORAGE_VERSION,
+    SUBENTRY_TYPE_PLANE,
+)
+from .forecast import (
+    HOUR,
+    Forecast,
+    build_forecast,
+    deterministic_raw,
+    ensemble_percentiles,
+)
+from .solar import Plane, SystemParams
+
+_LOGGER = logging.getLogger(__name__)
+
+TICK = timedelta(minutes=5)
+
+type SolarForecastConfigEntry = ConfigEntry[SolarForecastCoordinator]
+
+
+OPTION_KEYS = (
+    CONF_LATITUDE,
+    CONF_LONGITUDE,
+    CONF_INVERTER_KW,
+    CONF_MAX_AC_KW,
+    CONF_LOSSES,
+    CONF_TEMP_COEFF,
+    CONF_ALBEDO,
+    CONF_CALIBRATION_SENSOR,
+    CONF_ENSEMBLE_MODELS,
+    CONF_UPDATE_MINUTES,
+    CONF_FORECAST_DAYS,
+)
+
+
+def entry_settings(entry: ConfigEntry) -> dict[str, Any]:
+    """Settings of the entry: once options exist they replace the setup values."""
+    settings = dict(entry.data)
+    if entry.options:
+        for key in OPTION_KEYS:
+            settings.pop(key, None)
+        settings.update(entry.options)
+    return settings
+
+
+class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
+    """Fetch Open-Meteo data and compute the PV forecast."""
+
+    config_entry: SolarForecastConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
+        """Initialize."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=DOMAIN,
+            update_interval=TICK,
+        )
+        cfg = entry_settings(entry)
+        self.latitude: float = float(cfg[CONF_LATITUDE])
+        self.longitude: float = float(cfg[CONF_LONGITUDE])
+        self.params = SystemParams(
+            losses_pct=float(cfg.get(CONF_LOSSES, DEFAULT_LOSSES)),
+            temp_coeff_pct=float(cfg.get(CONF_TEMP_COEFF, DEFAULT_TEMP_COEFF)),
+            albedo=float(cfg.get(CONF_ALBEDO, DEFAULT_ALBEDO)),
+        )
+        limits = [
+            float(v)
+            for v in (cfg.get(CONF_INVERTER_KW), cfg.get(CONF_MAX_AC_KW))
+            if v not in (None, "", 0)
+        ]
+        self.limit: float | None = min(limits) if limits else None
+        self.models: list[str] = list(cfg.get(CONF_ENSEMBLE_MODELS, DEFAULT_ENSEMBLE_MODELS))
+        self.days: int = int(cfg.get(CONF_FORECAST_DAYS, DEFAULT_FORECAST_DAYS))
+        self.api_interval = timedelta(
+            minutes=max(
+                MIN_UPDATE_MINUTES,
+                int(cfg.get(CONF_UPDATE_MINUTES, DEFAULT_UPDATE_MINUTES)),
+            )
+        )
+        self.calibration_sensor: str | None = cfg.get(CONF_CALIBRATION_SENSOR) or None
+        self.planes: list[Plane] = [
+            Plane(
+                azimuth=float(sub.data[CONF_AZIMUTH]),
+                tilt=float(sub.data[CONF_TILT]),
+                kwp=float(sub.data[CONF_KWP]),
+            )
+            for sub in entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_TYPE_PLANE
+        ]
+        self.total_kwp = sum(p.kwp for p in self.planes)
+        self.client = OpenMeteoClient(async_get_clientsession(hass), self.latitude, self.longitude)
+        self._store: Store[dict[str, Any]] = Store(
+            hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}"
+        )
+        self._cache: dict[str, Any] = {}
+        self._loaded = False
+        self._force = False
+        self.last_api_call: datetime | None = None
+        self.last_error: str | None = None
+
+    # ------------------------------------------------------------------ helpers
+    @property
+    def model_hash(self) -> str:
+        """Identifies everything the ensemble percentiles depend on."""
+        raw = json.dumps(
+            {
+                "lat": round(self.latitude, 4),
+                "lon": round(self.longitude, 4),
+                "planes": [[p.azimuth, p.tilt, p.kwp] for p in self.planes],
+                "params": [
+                    self.params.losses_pct,
+                    self.params.temp_coeff_pct,
+                    self.params.albedo,
+                ],
+                "models": sorted(self.models),
+            },
+            sort_keys=True,
+        )
+        return hashlib.sha256(raw.encode()).hexdigest()[:16]
+
+    @property
+    def factor(self) -> float:
+        """Current calibration factor (1.0 without calibration)."""
+        if not self.calibration_sensor:
+            return 1.0
+        return float(self._cache.get("calib", {}).get("factor", 1.0))
+
+    @property
+    def calibration_days(self) -> dict[str, float]:
+        """Daily ratios used for calibration."""
+        return dict(self._cache.get("calib", {}).get("days", {}))
+
+    @property
+    def data_age(self) -> datetime | None:
+        """When the deterministic forecast was fetched."""
+        at = self._cache.get("det_at")
+        return dt_util.parse_datetime(at) if at else None
+
+    def _ts(self, key: str) -> datetime | None:
+        value = self._cache.get(key)
+        return dt_util.parse_datetime(value) if value else None
+
+    async def async_request_api_refresh(self) -> None:
+        """Fetch new data now (still respecting the minimum API interval)."""
+        self._force = True
+        await self.async_refresh()
+
+    # ------------------------------------------------------------------- update
+    async def _async_update_data(self) -> Forecast:
+        if not self._loaded:
+            self._cache = await self._store.async_load() or {}
+            self._loaded = True
+
+        now = dt_util.utcnow()
+        await self._fetch_if_due(now)
+
+        det = self._cache.get("det")
+        if not det:
+            raise UpdateFailed(self.last_error or "No forecast data yet")
+
+        raw = deterministic_raw(det, self.planes, self.params, self.latitude, self.longitude)
+        await self._calibrate(now)
+        ens = self._cache.get("ens", {})
+        percentiles = (
+            {k: tuple(v) for k, v in ens.get("p", {}).items()}
+            if ens.get("hash") == self.model_hash
+            else {}
+        )
+        forecast = build_forecast(
+            raw,
+            percentiles,  # type: ignore[arg-type]
+            self.factor,
+            self.limit,
+            self.total_kwp,
+            issued=self.data_age,
+        )
+        self._remember_hours(forecast, now)
+        self._store.async_delay_save(lambda: self._cache, 5)
+        return forecast
+
+    async def _fetch_if_due(self, now: datetime) -> None:
+        force, self._force = self._force, False
+        backoff = self._ts("backoff_until")
+        if backoff and now < backoff:
+            self.last_error = f"Rate limited until {backoff.isoformat()}"
+            return
+        if self.last_api_call and now - self.last_api_call < MIN_API_INTERVAL:
+            return
+
+        det_at = self._ts("det_at")
+        det_due = (
+            force
+            or det_at is None
+            or not self._cache.get("det")
+            or now - det_at >= self.api_interval
+            or self._cache.get("det_loc") != [self.latitude, self.longitude, self.days]
+        )
+        ens = self._cache.get("ens", {})
+        ens_at = self._ts("ens_at")
+        ens_due = bool(self.models) and (
+            ens.get("hash") != self.model_hash
+            or ens_at is None
+            or now - ens_at >= ENSEMBLE_INTERVAL
+        )
+        if not det_due and not ens_due:
+            return
+
+        self.last_api_call = now
+        try:
+            if det_due:
+                det = await self.client.forecast(self.days)
+                self._cache["det"] = {"minutely_15": det["minutely_15"]}
+                self._cache["det_at"] = now.isoformat()
+                self._cache["det_loc"] = [self.latitude, self.longitude, self.days]
+            if ens_due:
+                await self._fetch_ensemble(now)
+            self.last_error = None
+        except OpenMeteoRateLimited as err:
+            self._cache["backoff_until"] = (now + err.retry_after).isoformat()
+            self._handle_failure(now, str(err))
+        except OpenMeteoError as err:
+            self._handle_failure(now, str(err))
+
+    async def _fetch_ensemble(self, now: datetime) -> None:
+        answers: list[dict[str, Any]] = []
+        for model in self.models:
+            try:
+                answers.append(await self.client.ensemble(model, min(self.days, 7)))
+            except OpenMeteoRateLimited:
+                raise
+            except OpenMeteoError as err:
+                _LOGGER.warning("Ensemble model %s not available: %s", model, err)
+        if not answers:
+            return
+        self._cache["ens"] = {
+            "hash": self.model_hash,
+            "p": ensemble_percentiles(
+                answers, self.planes, self.params, self.latitude, self.longitude
+            ),
+        }
+        self._cache["ens_at"] = now.isoformat()
+
+    def _handle_failure(self, now: datetime, message: str) -> None:
+        self.last_error = message
+        det_at = self._ts("det_at")
+        if det_at and now - det_at < CACHE_MAX_AGE and self._cache.get("det"):
+            _LOGGER.warning(
+                "Open-Meteo update failed (%s); using data from %s",
+                message,
+                det_at.isoformat(),
+            )
+            return
+        raise UpdateFailed(f"Open-Meteo update failed: {message}")
+
+    # -------------------------------------------------------------- calibration
+    def _remember_hours(self, forecast: Forecast, now: datetime) -> None:
+        """Keep the latest raw forecast of each upcoming hour for calibration."""
+        if not self.calibration_sensor:
+            return
+        hist: dict[str, float] = self._cache.setdefault("hist", {})
+        start = now.replace(minute=0, second=0, microsecond=0) + HOUR
+        for i in range(24):
+            h = start + HOUR * i
+            raw = sum(p.raw * 0.25 for p in forecast.periods if h <= p.start < h + HOUR)
+            hist[h.isoformat()] = round(raw, 4)
+        cutoff = now - timedelta(days=CALIBRATION_DAYS + 2)
+        for key in [k for k in hist if dt_util.parse_datetime(k) < cutoff]:
+            del hist[key]
+
+    async def _calibrate(self, now: datetime) -> None:
+        """Once a day, compare yesterday's forecast with the real production."""
+        if not self.calibration_sensor:
+            return
+        today = dt_util.as_local(now).date()
+        calib: dict[str, Any] = self._cache.setdefault("calib", {"days": {}, "factor": 1.0})
+        if calib.get("checked") == today.isoformat():
+            return
+        calib["checked"] = today.isoformat()
+        day = today - timedelta(days=1)
+        try:
+            actual = await self._actual_hours(day)
+        except Exception as err:  # noqa: BLE001 - recorder problems must not break forecasting
+            _LOGGER.debug("Calibration skipped: %s", err)
+            return
+        ratio = calibration_ratio(
+            actual,
+            self._cache.get("hist", {}),
+            self.factor,
+            self.limit,
+            self.total_kwp,
+        )
+        if ratio is not None:
+            calib["days"][day.isoformat()] = round(ratio, 4)
+        keep = sorted(calib["days"])[-CALIBRATION_DAYS:]
+        calib["days"] = {k: calib["days"][k] for k in keep}
+        values = list(calib["days"].values())
+        calib["factor"] = (
+            round(min(CALIBRATION_MAX, max(CALIBRATION_MIN, median(values))), 4)
+            if len(values) >= CALIBRATION_MIN_DAYS
+            else 1.0
+        )
+        _LOGGER.debug("Calibration %s: ratio %s, factor %s", day, ratio, calib["factor"])
+
+    async def _actual_hours(self, day: Any) -> dict[str, float]:
+        """Real production per hour (kWh) from long-term statistics."""
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+            statistics_during_period,
+        )
+
+        start_local = dt_util.start_of_local_day(day)
+        start = dt_util.as_utc(start_local)
+        end = dt_util.as_utc(start_local + timedelta(days=1))
+        sensor = self.calibration_sensor
+        state = self.hass.states.get(sensor) if sensor else None
+        is_power = bool(state and state.attributes.get("device_class") == "power")
+        types: set[Any] = {"mean"} if is_power else {"change"}
+        units = {"power": "kW"} if is_power else {"energy": "kWh"}
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            start,
+            end,
+            {sensor},
+            "hour",
+            units,
+            types,
+        )
+        out: dict[str, float] = {}
+        for row in stats.get(sensor, []):
+            value = row.get("mean" if is_power else "change")
+            if value is None:
+                continue
+            begin = row["start"]
+            when = (
+                dt_util.utc_from_timestamp(begin)
+                if isinstance(begin, (int, float))
+                else dt_util.as_utc(begin)
+            )
+            out[when.isoformat()] = max(0.0, float(value))
+        return out
+
+
+def calibration_ratio(
+    actual: dict[str, float],
+    hist: dict[str, float],
+    factor: float,
+    limit: float | None,
+    total_kwp: float,
+) -> float | None:
+    """Ratio real / forecast for one day, using only unclipped daylight hours."""
+    sum_actual = sum_raw = 0.0
+    hours = 0
+    for key, real in actual.items():
+        raw = hist.get(key)
+        if raw is None or raw < 0.05 * total_kwp:
+            continue
+        expected = raw * factor
+        if limit and (expected >= 0.85 * limit or real >= 0.85 * limit):
+            continue  # clipping hides the true potential of the hour
+        sum_actual += real
+        sum_raw += raw
+        hours += 1
+    if hours < 3 or sum_raw <= 0:
+        return None
+    ratio = sum_actual / sum_raw
+    # A full day of snow / an outage is not a calibration signal.
+    if not 0.2 <= ratio <= 3:
+        return None
+    return ratio

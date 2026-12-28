@@ -1,0 +1,187 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Solar Forecast Free",
+        "description": "Free PV forecast from Open-Meteo weather data (no account, no API key). Set the location, the inverter limit and the first plane of panels; add more planes later from the integration page. Open-Meteo's free API is for non-commercial use only.",
+        "data": {
+          "title": "Name",
+          "location": "Location",
+          "inverter_kw": "Inverter AC limit",
+          "max_ac_kw": "Maximum AC power",
+          "losses": "System losses",
+          "name": "Plane name",
+          "azimuth": "Azimuth",
+          "tilt": "Tilt",
+          "kwp": "Peak power"
+        },
+        "data_description": {
+          "location": "Where the panels are. Defaults to the Home Assistant location; move the pin or type the coordinates.",
+          "inverter_kw": "Rated AC power of the inverter(s). The forecast is clipped at this value. Leave empty for no limit.",
+          "max_ac_kw": "Optional extra limit, e.g. a grid export limit. Only set it if production is really cut at this value (not if a battery or the house absorbs the excess).",
+          "losses": "Wiring, inverter efficiency, soiling, mismatch. Temperature and angle losses are modelled separately; 8–14 % is typical.",
+          "name": "For example South roof, East, Garage.",
+          "azimuth": "Direction the panels face: 0 = north, 90 = east, 180 = south, 270 = west.",
+          "tilt": "0 = flat, 90 = vertical.",
+          "kwp": "Total peak power (DC) of the panels on this plane."
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This location is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "description": "Changes are applied immediately; planes of panels are edited on the integration page.",
+        "data": {
+          "location": "Location",
+          "inverter_kw": "Inverter AC limit",
+          "max_ac_kw": "Maximum AC power",
+          "losses": "System losses",
+          "temp_coeff": "Temperature coefficient of power",
+          "albedo": "Ground reflectance (albedo)",
+          "calibration_sensor": "Calibration sensor (optional)",
+          "ensemble_models": "Ensemble models for P10 / P90",
+          "update_minutes": "Update interval",
+          "forecast_days": "Forecast days"
+        },
+        "data_description": {
+          "location": "Where the panels are. Defaults to the Home Assistant location; move the pin or type the coordinates.",
+          "inverter_kw": "Rated AC power of the inverter(s). The forecast is clipped at this value. Leave empty for no limit.",
+          "max_ac_kw": "Optional extra limit, e.g. a grid export limit. Only set it if production is really cut at this value (not if a battery or the house absorbs the excess).",
+          "losses": "Wiring, inverter efficiency, soiling, mismatch. Temperature and angle losses are modelled separately; 8–14 % is typical.",
+          "temp_coeff": "From the panel datasheet (Pmax). Typical: -0.29 (n-type TOPCon / HJT) to -0.40 (older mono PERC).",
+          "albedo": "0.2 for grass or roofs, 0.3 for light concrete, 0.6–0.8 with snow.",
+          "calibration_sensor": "Your real PV production: an energy sensor (kWh, total increasing) or a power sensor with long-term statistics. Once a day yesterday's forecast is compared with it and a correction factor (median of the last 14 days, 0.5–1.5) is applied. Hours at the inverter limit are ignored.",
+          "ensemble_models": "Uncertainty is taken from these ensemble weather models (all members pooled). More models = more API calls. Empty = fixed spread (70 % / 115 %).",
+          "update_minutes": "Minutes between forecast downloads (min. 15). The ensemble is refreshed every 2 hours.",
+          "forecast_days": "How many days ahead to fetch (today included)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "plane": {
+      "entry_type": "Plane of panels",
+      "initiate_flow": {
+        "user": "Add plane of panels"
+      },
+      "abort": {
+        "max_planes": "You can add at most 8 planes.",
+        "reconfigure_successful": "The plane was updated."
+      },
+      "step": {
+        "user": {
+          "title": "Add plane of panels",
+          "data": {
+            "name": "Plane name",
+            "azimuth": "Azimuth",
+            "tilt": "Tilt",
+            "kwp": "Peak power"
+          },
+          "data_description": {
+            "name": "For example South roof, East, Garage.",
+            "azimuth": "Direction the panels face: 0 = north, 90 = east, 180 = south, 270 = west.",
+            "tilt": "0 = flat, 90 = vertical.",
+            "kwp": "Total peak power (DC) of the panels on this plane."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit plane of panels",
+          "data": {
+            "name": "Plane name",
+            "azimuth": "Azimuth",
+            "tilt": "Tilt",
+            "kwp": "Peak power"
+          },
+          "data_description": {
+            "name": "For example South roof, East, Garage.",
+            "azimuth": "Direction the panels face: 0 = north, 90 = east, 180 = south, 270 = west.",
+            "tilt": "0 = flat, 90 = vertical.",
+            "kwp": "Total peak power (DC) of the panels on this plane."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "ensemble_models": {
+      "options": {
+        "icon_seamless": "DWD ICON (40 members, 7 days, very good in Europe)",
+        "ecmwf_ifs025": "ECMWF IFS (51 members, 15 days)",
+        "gfs_seamless": "NOAA GFS (31 members, 16 days)",
+        "gem_global": "Canada GEM (21 members, 16 days)"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "forecast_today": {
+        "name": "Forecast today"
+      },
+      "forecast_tomorrow": {
+        "name": "Forecast tomorrow"
+      },
+      "forecast_day_3": {
+        "name": "Forecast day 3"
+      },
+      "forecast_day_4": {
+        "name": "Forecast day 4"
+      },
+      "forecast_day_5": {
+        "name": "Forecast day 5"
+      },
+      "forecast_day_6": {
+        "name": "Forecast day 6"
+      },
+      "forecast_day_7": {
+        "name": "Forecast day 7"
+      },
+      "forecast_remaining_today": {
+        "name": "Forecast remaining today"
+      },
+      "forecast_this_hour": {
+        "name": "Forecast this hour"
+      },
+      "forecast_next_hour": {
+        "name": "Forecast next hour"
+      },
+      "power_now": {
+        "name": "Power now"
+      },
+      "power_in_30_minutes": {
+        "name": "Power in 30 minutes"
+      },
+      "power_in_1_hour": {
+        "name": "Power in 1 hour"
+      },
+      "peak_forecast_today": {
+        "name": "Peak forecast today"
+      },
+      "peak_time_today": {
+        "name": "Peak time today"
+      },
+      "peak_forecast_tomorrow": {
+        "name": "Peak forecast tomorrow"
+      },
+      "peak_time_tomorrow": {
+        "name": "Peak time tomorrow"
+      },
+      "api_last_polled": {
+        "name": "API last polled"
+      },
+      "calibration_factor": {
+        "name": "Calibration factor"
+      }
+    }
+  },
+  "services": {
+    "update_forecast": {
+      "name": "Update forecast",
+      "description": "Download a new forecast now (still at most once every 10 minutes, to respect the Open-Meteo limits)."
+    }
+  }
+}
