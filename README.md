@@ -22,6 +22,9 @@ PV model runs locally inside Home Assistant.
   `estimate90`, `detailedForecast` every 30 minutes, `detailedHourly`), so
   automations written for Solcast keep working once you change the entity ids.
 * **Energy dashboard** solar forecast.
+* **Approve from the phone**: when turning the optimisation on is recommended, the
+  phones you tick (Home Assistant app) get a notification with **Turn on** /
+  **Only today** (off at sunset) / **No**. It starts only if you approve.
 * **Pick the forecast the battery uses**: the built-in one (with P10), or another
   solar forecast already installed in Home Assistant — Solcast (uses its P10),
   Forecast.Solar or Open-Meteo Solar Forecast. They are found automatically

@@ -24,6 +24,9 @@ Home Assistant.
   automatizările făcute pentru Solcast merg mai departe după ce schimbi
   entitățile.
 * **Prognoza solară în panoul Energie** (Energy dashboard).
+* **Aprobare de pe telefon**: când pornirea optimizării e recomandată, telefoanele
+  bifate (aplicația Home Assistant) primesc o notificare cu **Pornește** /
+  **Doar azi** (se oprește la apus) / **Nu**. Pornește doar dacă aprobi.
 * **Alegi prognoza folosită de baterie**: cea integrată (cu P10) sau altă prognoză
   solară deja instalată în Home Assistant — Solcast (cu P10-ul ei), Forecast.Solar
   sau Open-Meteo Solar Forecast. Se găsesc singure (⚙ Setări → ☀ Prognoză); mai

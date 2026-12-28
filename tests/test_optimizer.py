@@ -601,3 +601,59 @@ async def test_forecast_source_skips_peak_power(hass: HomeAssistant) -> None:
             f"sensor.{eid}", val, {"unit_of_measurement": unit, "estimate10": 2.7}
         )
     assert forecast_sources.read(hass, "solcast_solar") == (8.7, 2.7, True)
+
+
+async def test_phone_approval(hass: HomeAssistant, mock_api, calls) -> None:
+    """Recommended + phone ticked: one request a day; the answers switch it on / for today."""
+    from unittest.mock import patch
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.solar_forecast_free.battery import REC_RECOMMENDED
+
+    sent: list[dict] = []
+
+    async def phone(call: ServiceCall) -> None:
+        sent.append(dict(call.data))
+
+    hass.services.async_register("notify", "mobile_app_test_phone", phone)
+    entry = await _setup(hass, approve_notify=["mobile_app_test_phone", "mobile_app_missing"])
+    opt = entry.runtime_data.optimizer
+    assert opt.approve_services() == ["mobile_app_test_phone"]
+    opt.recommendation = {
+        "state": REC_RECOMMENDED,
+        "expected_gain_kwh": 3.2,
+        "expected_gain_money": 2.4,
+    }
+    with patch("custom_components.solar_forecast_free.optimizer.is_up", return_value=True):
+        await opt._recommend_notification()  # noqa: SLF001
+        await opt._recommend_notification()  # noqa: SLF001 - not twice the same day
+    await hass.async_block_till_done()
+    asks = [s for s in sent if "actions" in s.get("data", {})]
+    assert len(asks) == 1
+    actions = [a["action"] for a in asks[0]["data"]["actions"]]
+    assert actions == [f"DYNBAT_{w}_{entry.entry_id}" for w in ("ON", "TODAY", "NO")]
+    assert not opt.enabled
+
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"DYNBAT_NO_{entry.entry_id}"})
+    await hass.async_block_till_done()
+    assert not opt.enabled
+    hass.bus.async_fire("mobile_app_notification_action", {"action": "DYNBAT_ON_other"})
+    await hass.async_block_till_done()
+    assert not opt.enabled
+
+    hass.bus.async_fire(
+        "mobile_app_notification_action", {"action": f"DYNBAT_TODAY_{entry.entry_id}"}
+    )
+    await hass.async_block_till_done()
+    assert opt.enabled
+    assert opt.only_today == dt_util.now().date().isoformat()
+    await opt._sunset()  # noqa: SLF001 - "only today" ends at sunset
+    assert not opt.enabled
+    assert opt.only_today is None
+
+    hass.bus.async_fire("mobile_app_notification_action", {"action": f"DYNBAT_ON_{entry.entry_id}"})
+    await hass.async_block_till_done()
+    assert opt.enabled
+    assert opt.only_today is None
+    assert await opt.async_ask_approval(test=True) == 1

@@ -10,7 +10,7 @@ from typing import Any
 
 from homeassistant.components import persistent_notification
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, State, callback
+from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, State, callback
 from homeassistant.helpers.event import async_track_sunset, async_track_time_interval
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.sun import get_astral_event_date, get_astral_event_next, is_up
@@ -33,6 +33,7 @@ from .battery import (
     time_to_full_h,
 )
 from .const import (
+    CONF_APPROVE_NOTIFY,
     CONF_BACKUP_SOC_ENTITY,
     CONF_BAT_INTERVAL,
     CONF_BAT_LIMIT_ENTITY,
@@ -127,6 +128,8 @@ class BatteryOptimizer:
             hass, STORAGE_VERSION, f"{DOMAIN}.{self.entry_id}.battery"
         )
         self.enabled = False
+        self._asked_day = ""
+        self.only_today: str | None = None
         self.export_threshold_w = float(DEFAULT_EXPORT_THRESHOLD_W)
         self.forecast_threshold_kwh = float(DEFAULT_FORECAST_THRESHOLD_KWH)  # manual value
         self.auto_threshold = True
@@ -233,6 +236,11 @@ class BatteryOptimizer:
         self.auto_threshold = bool(saved.get("auto_threshold", True))
         self.house_only = bool(saved.get("house_only", False))
         self.discharge_normal_w = saved.get("discharge_normal_w")
+        self._asked_day = saved.get("asked_day", "")
+        self.only_today = saved.get("only_today") or None
+        self._unsub.append(
+            self.hass.bus.async_listen("mobile_app_notification_action", self._phone_answer)
+        )
         interval = timedelta(seconds=int(self.cfg.get(CONF_BAT_INTERVAL, DEFAULT_BAT_INTERVAL)))
         self._unsub.append(async_track_time_interval(self.hass, self._tick_timer, interval))
         self._unsub.append(async_track_time_interval(self.hass, self._gain_timer, GAIN_TICK))
@@ -274,6 +282,8 @@ class BatteryOptimizer:
                 "auto_threshold": self.auto_threshold,
                 "house_only": self.house_only,
                 "discharge_normal_w": self.discharge_normal_w,
+                "asked_day": self._asked_day,
+                "only_today": self.only_today,
             }
         )
 
@@ -281,6 +291,8 @@ class BatteryOptimizer:
     async def async_set_enabled(self, enabled: bool) -> None:
         """Switch the optimisation on / off."""
         self.enabled = enabled
+        if not enabled:
+            self.only_today = None
         await self._save()
         await self.async_tick(restore=not enabled)
 
@@ -410,6 +422,10 @@ class BatteryOptimizer:
         await self.async_tick()
 
     async def _sunset(self) -> None:
+        if self.enabled and self.only_today:
+            # approved from the phone "only for today"
+            await self.async_set_enabled(False)
+            return
         await self.async_tick(restore=True)
 
     def forecast_source(self) -> str:
@@ -507,6 +523,9 @@ class BatteryOptimizer:
     async def async_tick(self, restore: bool = False) -> None:
         """Run the decision and change the limit if needed."""
         if self.checking:
+            return
+        if self.enabled and self.only_today and self.only_today < dt_util.now().date().isoformat():
+            await self.async_set_enabled(False)
             return
         try:
             self.calc_threshold_kwh = self._day_threshold(dt_util.now().date())
@@ -663,9 +682,121 @@ class BatteryOptimizer:
         panels = self.hass.data.get(DOMAIN, {}).get("panels", {})
         return panels.get(self.entry_id, "optimizare-baterie")
 
+    # ------------------------------------------------------ approval by phone
+    def approve_services(self) -> list[str]:
+        """notify.mobile_app_* services that get the approval request."""
+        raw = self.cfg.get(CONF_APPROVE_NOTIFY) or []
+        if isinstance(raw, str):
+            raw = [raw]
+        out = []
+        for s in raw:
+            name = str(s).removeprefix("notify.")
+            if name and self.hass.services.has_service("notify", name):
+                out.append(name)
+        return out
+
+    def _action(self, what: str) -> str:
+        return f"DYNBAT_{what}_{self.entry_id}"
+
+    async def async_ask_approval(self, test: bool = False) -> int:
+        """Send the approval request to the phones. Returns how many got it."""
+        services = self.approve_services()
+        if not services:
+            return 0
+        rec = self.recommendation
+        gain = rec.get("expected_gain_kwh") or 0
+        money = rec.get("expected_gain_money") or 0
+        if (self.hass.config.language or "en").startswith("ro"):
+            title = "Pornesc optimizarea bateriei?"
+            msg = (
+                "Prognoza arată producție care s-ar pierde la limita de injecție: "
+                f"cu încărcarea amânată se câștigă ~{gain:.1f} kWh ({money:.2f}). "
+                "Bateria se umple tot până la apus."
+            )
+            if test:
+                msg = "Probă din Dynamic Battery. " + msg
+            labels = ("Pornește", "Doar azi", "Nu")
+        else:
+            title = "Turn on the battery optimisation?"
+            msg = (
+                "The forecast shows production that would be cut at the export limit: "
+                f"delaying the charge saves ~{gain:.1f} kWh ({money:.2f}). "
+                "The battery still fills before sunset."
+            )
+            if test:
+                msg = "Test from Dynamic Battery. " + msg
+            labels = ("Turn on", "Only today", "No")
+        url = f"/{self._panel_url()}"
+        data = {
+            "tag": f"dynbat_{self.entry_id}",
+            "url": url,
+            "clickAction": url,
+            "actions": [
+                {"action": self._action("ON"), "title": labels[0]},
+                {"action": self._action("TODAY"), "title": labels[1]},
+                {"action": self._action("NO"), "title": labels[2]},
+            ],
+        }
+        sent = 0
+        for name in services:
+            try:
+                await self.hass.services.async_call(
+                    "notify", name, {"title": title, "message": msg, "data": data}, blocking=True
+                )
+                sent += 1
+            except Exception:  # noqa: BLE001 - one phone must not stop the others
+                _LOGGER.exception("Approval notification to %s failed", name)
+        return sent
+
+    async def _phone_answer(self, event: Event) -> None:
+        action = str(event.data.get("action") or "")
+        suffix = f"_{self.entry_id}"
+        if not action.startswith("DYNBAT_") or not action.endswith(suffix):
+            return
+        what = action.removeprefix("DYNBAT_").removesuffix(suffix)
+        ro = (self.hass.config.language or "en").startswith("ro")
+        if what in ("ON", "TODAY"):
+            await self.async_set_enabled(True)
+            if what == "TODAY":
+                self.only_today = dt_util.now().date().isoformat()
+                await self._save()
+            if ro:
+                text = "Optimizarea bateriei e pornită" + (
+                    " pentru azi (se oprește la apus)." if what == "TODAY" else "."
+                )
+            else:
+                text = "Battery optimisation is on" + (
+                    " for today (off at sunset)." if what == "TODAY" else "."
+                )
+        elif what == "NO":
+            text = "Optimizarea rămâne oprită." if ro else "The optimisation stays off."
+        else:
+            return
+        for name in self.approve_services():
+            try:
+                await self.hass.services.async_call(
+                    "notify",
+                    name,
+                    {
+                        "title": "Dynamic Battery",
+                        "message": text,
+                        "data": {"tag": f"dynbat_{self.entry_id}"},
+                    },
+                    blocking=False,
+                )
+            except Exception:  # noqa: BLE001
+                _LOGGER.debug("Confirmation to %s failed", name)
+        self._notify()
+
     async def _recommend_notification(self) -> None:
         nid = f"{DOMAIN}_{self.entry_id}_recommendation"
         rec = self.recommendation
+        if not self.enabled and rec.get("state") == REC_RECOMMENDED and self.approve_services():
+            day = dt_util.now().date().isoformat()
+            if self._asked_day != day and is_up(self.hass):
+                self._asked_day = day
+                await self._save()
+                await self.async_ask_approval()
         if self.enabled or rec.get("state") != REC_RECOMMENDED:
             if self.enabled:
                 persistent_notification.async_dismiss(self.hass, nid)
@@ -893,6 +1024,8 @@ class BatteryOptimizer:
             "price_entity": c.get(CONF_PRICE_ENTITY),
             "price": self.price(),
             "max_charge_w": self.max_charge_w,
+            "only_today": bool(self.enabled and self.only_today),
+            "approve_phones": len(self.approve_services()),
             "enabled": self.enabled,
             "decision": None
             if d is None

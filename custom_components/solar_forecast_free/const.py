@@ -117,6 +117,7 @@ CONF_HOUSE_SEPARATE: Final = "house_meter_separate"
 CONF_CAR_METER_SEPARATE: Final = "car_meter_separate"
 CONF_CAR_METER_ENTITY: Final = "car_meter_entity"
 CONF_FC_SOURCE: Final = "forecast_source"
+CONF_APPROVE_NOTIFY: Final = "approve_notify"
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
@@ -162,6 +163,7 @@ BATTERY_KEYS: Final = (
     CONF_CAR_METER_SEPARATE,
     CONF_CAR_METER_ENTITY,
     CONF_FC_SOURCE,
+    CONF_APPROVE_NOTIFY,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

@@ -117,7 +117,7 @@ const TXT = {
       capacity_kwh: ["Capacitatea bateriei (kWh)", ""], house_kw: ["Consumul mediu al casei (kW)", ""],
       safety_factor: ["Factor de siguranță", ""], reserve_hours: ["Ore de rezervă până la apus", ""],
       min_step_w: ["Pasul minim (W)", "Limita se schimbă doar cu cel puțin atât."], car_threshold_w: ["Prag mașină (W)", "Peste această putere se consideră că mașina se încarcă."],
-      battery_interval_s: ["Interval de recalculare (secunde)", "Cât de des se recalculează limita de încărcare: 30 s … 900 s (15 min)."], show_panel: ["Arată pagina în bara laterală", ""], notify_recommendation: ["Notificare când e recomandată pornirea", "O dată pe zi, cât optimizarea e oprită."],
+      battery_interval_s: ["Interval de recalculare (secunde)", "Cât de des se recalculează limita de încărcare: 30 s … 900 s (15 min)."], show_panel: ["Arată pagina în bara laterală", ""], notify_recommendation: ["Notificare când e recomandată pornirea", "O dată pe zi, cât optimizarea e oprită."], approve_notify: ["📱 Cere aprobarea pe telefon", "Când pornirea e recomandată, telefoanele bifate primesc o notificare cu „Pornește” / „Doar azi” (se oprește la apus) / „Nu”. Optimizarea pornește doar dacă aprobi. Trebuie aplicația Home Assistant pe telefon."], apTest: "📱 Trimite o probă acum", apSent: "Trimisă la {n} telefon(oare). Dacă apeși „Pornește” sau „Doar azi”, optimizarea chiar pornește.", apNone: "Bifează întâi un telefon.", apNoPhones: "N-am găsit telefoane cu aplicația Home Assistant (notify.mobile_app_…).",
     },
   },
   en: {
@@ -232,7 +232,7 @@ const TXT = {
       capacity_kwh: ["Battery capacity (kWh)", ""], house_kw: ["Average house load (kW)", ""],
       safety_factor: ["Safety factor", ""], reserve_hours: ["Reserve hours before sunset", ""],
       min_step_w: ["Minimum step (W)", "The limit only changes by at least this."], car_threshold_w: ["Car threshold (W)", "Above this the car counts as charging."],
-      battery_interval_s: ["Recalculation interval (seconds)", "How often the charge limit is recalculated: 30 s … 900 s (15 min)."], show_panel: ["Show the page in the sidebar", ""], notify_recommendation: ["Notify when turning it on is recommended", "Once a day, while the optimisation is off."],
+      battery_interval_s: ["Recalculation interval (seconds)", "How often the charge limit is recalculated: 30 s … 900 s (15 min)."], show_panel: ["Show the page in the sidebar", ""], notify_recommendation: ["Notify when turning it on is recommended", "Once a day, while the optimisation is off."], approve_notify: ["📱 Ask for approval on the phone", "When turning it on is recommended, the ticked phones get a notification with \"Turn on\" / \"Only today\" (off at sunset) / \"No\". The optimisation starts only if you approve. Needs the Home Assistant app on the phone."], apTest: "📱 Send a test now", apSent: "Sent to {n} phone(s). Pressing \"Turn on\" or \"Only today\" really turns the optimisation on.", apNone: "Tick a phone first.", apNoPhones: "No phone with the Home Assistant app found (notify.mobile_app_…).",
     },
   },
 };
@@ -265,6 +265,7 @@ const FIELDS = [
   ["par", "battery_interval_s", { number: { min: 30, max: 900, step: 10, mode: "box", unit_of_measurement: "s" } }, 120],
   ["par", "show_panel", { boolean: {} }, true],
   ["par", "notify_recommendation", { boolean: {} }, true],
+  ["par", "approve_notify", { select: { multiple: true, mode: "list", options: [] } }, []],
   ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "house_load_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "export_limit_kw", { number: { min: 0, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } }],
@@ -796,13 +797,20 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (!inner) return;
     const dcar = this.shadowRoot.getElementById("dcar");
     if (dcar && !dcar._b) { dcar._b = 1; dcar.addEventListener("change", () => this._hass.callService("switch", dcar.value === "on" ? "turn_on" : "turn_off", { entity_id: this._E.hso })); }
-    FIELDS.forEach(([, key, selector]) => {
+    FIELDS.forEach(([, key, selector0]) => {
+      let selector = selector0;
       const host = inner.querySelector(`[data-f="${key}"]`);
       if (!host) return;
       host.innerHTML = "";
       if (key === "house_meter_entity") host.style.display = this._form.house_meter_separate ? "" : "none";
       if (key === "car_meter_entity") host.style.display = this._form.car_meter_separate ? "" : "none";
       if (key === "car_charger_entity") host.style.display = this._form.car_meter_separate ? "none" : "";
+      if (key === "approve_notify") {
+        const svc = Object.keys(this._hass.services?.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort();
+        selector = { select: { multiple: true, mode: "list", options: svc.map((s) => ({ value: s, label: this._hass.states[`notify.${s.slice(11)}`]?.attributes?.friendly_name || s.slice(11) })) } };
+        if (!Array.isArray(this._form[key])) this._form[key] = this._form[key] ? [String(this._form[key])] : [];
+        if (!svc.length) { host.innerHTML = `<div class="m">${esc(t.f[key][0])}: ${esc(t.apNoPhones)}</div>`; return; }
+      }
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
@@ -817,6 +825,22 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         host.innerHTML = `<label>${esc(label)}</label> ${isBool ? `<input type="checkbox" ${this._form[key] ? "checked" : ""}>` : `<input type="${isNum ? "number" : "text"}" value="${esc(this._form[key])}" placeholder="${selector.entity ? "sensor.…" : ""}">`}<div class="m">${esc(help)}</div>`;
         const inp = host.querySelector("input");
         inp.addEventListener("change", () => { this._form[key] = isBool ? inp.checked : isNum ? (inp.value === "" ? "" : +inp.value) : inp.value.trim(); });
+      }
+      if (key === "approve_notify") {
+        const b = document.createElement("div");
+        b.innerHTML = `<button class="btn" type="button">${esc(t.apTest)}</button> <span class="m"></span>`;
+        const btn = b.querySelector("button"), m = b.querySelector("span");
+        btn.addEventListener("click", async () => {
+          const list = this._form.approve_notify || [];
+          if (!list.length) { m.textContent = t.apNone; return; }
+          btn.disabled = true;
+          try {
+            const r = await this._hass.callWS({ type: "solar_forecast_free/approve_test", entry_id: this._entry.entry_id, services: list });
+            m.textContent = t.apSent.replace("{n}", r.sent);
+          } catch (e) { m.textContent = String(e.message || e); }
+          btn.disabled = false;
+        });
+        host.appendChild(b);
       }
       const alt = (this._alt[key] || []).filter((a) => a.entity_id !== this._form[key]);
       if (alt.length) {

@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.10.1"
+VERSION = "0.11.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -97,6 +97,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_detect)
     websocket_api.async_register_command(hass, ws_save_forecast)
     websocket_api.async_register_command(hass, ws_check_signs)
+    websocket_api.async_register_command(hass, ws_approve_test)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -395,3 +396,31 @@ def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
         },
         *forecast_sources.available(hass),
     ]
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/approve_test",
+        vol.Required("entry_id"): str,
+        vol.Optional("services"): [str],
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_approve_test(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Send the phone approval request now, as a test (to the phones chosen on the page)."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    optimizer = getattr(getattr(entry, "runtime_data", None), "optimizer", None)
+    if entry is None or entry.domain != DOMAIN or optimizer is None:
+        connection.send_error(msg["id"], "not_found", "Battery optimisation not configured")
+        return
+    old = optimizer.cfg.get("approve_notify")
+    if "services" in msg:
+        optimizer.cfg["approve_notify"] = msg["services"]
+    try:
+        sent = await optimizer.async_ask_approval(test=True)
+    finally:
+        optimizer.cfg["approve_notify"] = old
+    connection.send_result(msg["id"], {"sent": sent})
