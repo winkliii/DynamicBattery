@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.9.6"
+VERSION = "0.9.7"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -108,7 +108,7 @@ async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEn
         url = f"{PANEL_URL}-{n}"
         n += 1
     panels[entry.entry_id] = url
-    title = "Optimizare baterie" if hass.config.language == "ro" else "Battery optimisation"
+    title = "Dynamic Battery"  # one title for every user, whatever their language
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=url,

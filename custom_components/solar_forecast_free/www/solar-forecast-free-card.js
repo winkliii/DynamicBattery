@@ -264,7 +264,8 @@ const FIELDS = [
   ["gain", "price", { number: { min: 0, max: 100, step: 0.001, mode: "box" } }],
 ];
 
-const fmtN = (x, d = 1) => (x === null || x === undefined || isNaN(x) ? "–" : x.toLocaleString("ro-RO", { minimumFractionDigits: d, maximumFractionDigits: d }));
+let LOC = "en";
+const fmtN = (x, d = 1) => (x === null || x === undefined || isNaN(x) ? "–" : x.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d }));
 const fmtW = (w) => (w === null || isNaN(w) ? "–" : Math.abs(w) >= 1000 ? fmtN(Math.abs(w) / 1000, 2) + " kW" : Math.round(Math.abs(w)) + " W");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -327,7 +328,14 @@ class SolarForecastFreeCard extends HTMLElement {
 
   set hass(hass) {
     this._hass = hass;
-    this._t = TXT[(hass.language || "en").startsWith("ro") ? "ro" : "en"];
+    const lang = (hass.locale?.language || hass.language || "en").startsWith("ro") ? "ro" : "en";
+    LOC = hass.locale?.language || hass.language || "en";
+    if (this._lang && this._lang !== lang && this._built) {
+      // the user changed the Home Assistant language: draw everything again
+      this._built = false; this._dlgOpen = false;
+    }
+    this._lang = lang;
+    this._t = TXT[lang];
     if (!this._built) this._build();
     if (!this._info && !this._loading) this._loadInfo();
     this._update();
@@ -381,9 +389,10 @@ class SolarForecastFreeCard extends HTMLElement {
 
   _build() {
     this._built = true;
-    this.attachShadow({ mode: "open" });
+    const first = !this.shadowRoot;
+    if (first) this.attachShadow({ mode: "open" });
     this._pend = {};
-    this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
+    if (first) this.shadowRoot.addEventListener("click", (ev) => this._click(ev));
     this._render();
   }
 
@@ -496,7 +505,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     else if (v === "recommended") { html = t.recommended(g, m, a.days_worth_it ?? 0) + ` <button class="btn p" id="recon">${t.start}</button>`; cls = "go"; }
     else if (v === "battery_not_full") { html = t.battery_not_full(g); cls = "wa"; }
     else { html = t.not_needed; cls = "no"; }
-    const days = (a.days || []).filter((d) => d.gain_kwh > 0).map((d) => `${new Date(d.date).toLocaleDateString(this._hass.locale?.language || "ro", { weekday: "short", day: "numeric" })}: ${fmtN(d.gain_kwh, 1)} kWh`).join(" · ");
+    const days = (a.days || []).filter((d) => d.gain_kwh > 0).map((d) => `${new Date(d.date).toLocaleDateString(LOC, { weekday: "short", day: "numeric" })}: ${fmtN(d.gain_kwh, 1)} kWh`).join(" · ");
     box.className = "rec " + cls;
     box.innerHTML = html + (days ? `<div class="m" style="margin-top:4px">${t.days}: ${esc(days)}</div>` : "");
     box.style.display = "";
@@ -527,7 +536,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("socb").style.width = Math.max(0, Math.min(100, z(soc))) + "%";
     $("socb").style.background = soc >= 60 ? C.bat : soc >= 30 ? C.pv : C.imp;
     const bp = this._pw("bp", this._binv);
-    const hm = (d) => d.toLocaleTimeString(this._hass.locale?.language || "ro", { hour: "2-digit", minute: "2-digit" });
+    const hm = (d) => d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
     let socTxt = "";
     const top = this._E.smx ? this._v("smx") : 100;
     const topSoc = isNaN(top) ? 100 : top;
@@ -601,7 +610,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("pret").textContent = price ? fmtN(price, 5) : "–";
     const ls = at.last_set;
     $("ls").textContent = ls ? fmtW(ls.value_w) : "–";
-    $("lsd").textContent = ls ? new Date(ls.at).toLocaleString("ro-RO", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : t.never;
+    $("lsd").textContent = ls ? new Date(ls.at).toLocaleString(LOC, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : t.never;
   }
 
   async _stats() {
@@ -618,8 +627,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         d.push([day, p && p.change > 0 ? p.change : 0]);
       }
       const mx = Math.max(...d.map((x) => x[1]), 0.01), r = this.shadowRoot;
-      r.getElementById("ch").innerHTML = d.map(([day, v]) => `<div class="${v > 0 ? "" : "z"}" style="height:${v > 0 ? Math.max(4, (v / mx) * 100) : 2}%" title="${day.toLocaleDateString("ro-RO", { day: "numeric", month: "short" })}: ${fmtN(v, 2)} kWh"></div>`).join("");
-      r.getElementById("ax0").textContent = start.toLocaleDateString("ro-RO", { day: "numeric", month: "short" });
+      r.getElementById("ch").innerHTML = d.map(([day, v]) => `<div class="${v > 0 ? "" : "z"}" style="height:${v > 0 ? Math.max(4, (v / mx) * 100) : 2}%" title="${day.toLocaleDateString(LOC, { day: "numeric", month: "short" })}: ${fmtN(v, 2)} kWh"></div>`).join("");
+      r.getElementById("ax0").textContent = start.toLocaleDateString(LOC, { day: "numeric", month: "short" });
     } catch (e) { this._statsAt = Date.now() - 1500000; }
   }
 
