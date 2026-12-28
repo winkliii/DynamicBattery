@@ -51,6 +51,20 @@ const TXT = {
     other: "Altele găsite:",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
+    tabF: "☀ Prognoză", tabB: "🔋 Baterie",
+    fc: {
+      location: "Locația panourilor", inverter_kw: ["Puterea invertorului (kW)", "Limita de ieșire a invertorului; producția peste ea se taie."],
+      max_ac_kw: ["Putere maximă AC (kW, opțional)", "Dacă e mai mică decât a invertorului (limitare)."],
+      losses: ["Pierderi sistem (%)", "Cabluri, murdărie, umbre, invertor: de obicei 10–14 %."],
+      temp_coeff: ["Coeficient temperatură (%/°C)", "Din fișa panoului, ex. −0,35."],
+      albedo: ["Albedo (0–1)", "Reflexia solului: 0,2 normal, 0,6–0,8 zăpadă."],
+      calibration_sensor: ["Senzor producție reală (calibrare)", "Producția zilnică (kWh) sau puterea (W) a invertorului; corectează prognoza după 3 zile."],
+      ensemble_models: ["Modele meteo pentru P10 / P90", ""],
+      update_minutes: ["Actualizare prognoză (minute)", "Minimum 15."],
+      forecast_days: ["Zile de prognoză", "2–14."],
+      planes: "Orientări (câmpuri de panouri)", name: "Nume", azimuth: "Orientare °", tilt: "Înclinare °", kwp: "kWp",
+      azHelp: "Orientare: 0° nord, 90° est, 180° sud, 270° vest.", add: "＋ Adaugă orientare", total: "Total",
+    },
     f: {
       charge_limit_entity: ["Limita de încărcare (number)", "Entitatea number a invertorului cu puterea maximă de încărcare a bateriei."],
       battery_soc_entity: ["Starea de încărcare (SOC)", "Senzorul în % al bateriei."],
@@ -121,6 +135,20 @@ const TXT = {
     other: "Also found:",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
+    tabF: "☀ Forecast", tabB: "🔋 Battery",
+    fc: {
+      location: "Location of the panels", inverter_kw: ["Inverter power (kW)", "Inverter output limit; production above it is cut."],
+      max_ac_kw: ["Maximum AC power (kW, optional)", "If lower than the inverter's (limitation)."],
+      losses: ["System losses (%)", "Cables, dirt, shading, inverter: usually 10–14 %."],
+      temp_coeff: ["Temperature coefficient (%/°C)", "From the panel datasheet, e.g. −0.35."],
+      albedo: ["Albedo (0–1)", "Ground reflection: 0.2 normal, 0.6–0.8 snow."],
+      calibration_sensor: ["Real production sensor (calibration)", "Daily yield (kWh) or power (W) of the inverter; corrects the forecast after 3 days."],
+      ensemble_models: ["Weather models for P10 / P90", ""],
+      update_minutes: ["Forecast update (minutes)", "At least 15."],
+      forecast_days: ["Forecast days", "2–14."],
+      planes: "Orientations (panel planes)", name: "Name", azimuth: "Azimuth °", tilt: "Tilt °", kwp: "kWp",
+      azHelp: "Azimuth: 0° north, 90° east, 180° south, 270° west.", add: "＋ Add orientation", total: "Total",
+    },
     f: {
       charge_limit_entity: ["Charge limit (number)", "The inverter's number entity with the maximum battery charging power."],
       battery_soc_entity: ["State of charge (SOC)", "Battery % sensor."],
@@ -191,7 +219,9 @@ async function sffLoadHaElements() {
   return !!customElements.get("ha-selector");
 }
 
-const CSS = `.seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:999px;overflow:hidden}.sg{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.sg.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
+const CSS = `.tabs{display:flex;gap:6px;margin:6px 0 8px;border-bottom:1px solid var(--divider-color)}.tab{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:14px;padding:8px 12px;cursor:pointer;border-bottom:2px solid transparent}.tab.on{color:var(--primary-color);border-bottom-color:var(--primary-color);font-weight:500}
+.pl{display:grid;grid-template-columns:2fr 1fr 1fr 1fr 34px;gap:6px;margin:4px 0;align-items:center}.pl.ph{font-size:12px;color:var(--secondary-text-color)}.pl input{width:100%;box-sizing:border-box;padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:999px;overflow:hidden}.sg{border:0;background:none;color:var(--secondary-text-color);font:inherit;font-size:12.5px;padding:5px 11px;cursor:pointer}.sg.on{background:var(--primary-color);color:var(--text-primary-color,#fff)}
 .rec{margin:10px 0 2px;padding:10px 12px;border-radius:10px;font-size:13.5px;line-height:1.45;cursor:pointer}.rec .btn{margin-left:6px;vertical-align:middle}.rec.go{background:rgba(52,168,83,.14);border:1px solid rgba(52,168,83,.45)}.rec.ok{background:rgba(52,168,83,.08)}.rec.wa{background:rgba(232,113,10,.12);border:1px solid rgba(232,113,10,.4)}.rec.no{background:var(--secondary-background-color,rgba(127,127,127,.1));color:var(--secondary-text-color)}
 :host{display:block}.w{display:flex;flex-direction:column;gap:12px}ha-card{padding:18px}
 .m{font-size:12px;color:var(--secondary-text-color)}.h{font-size:16px;font-weight:500;display:flex;align-items:center;gap:8px}
@@ -354,6 +384,11 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
     if (has("dsave")) { this._saveSettings(); return; }
     if (has("ddetect")) { this._detect(); return; }
+    if (has("tabF")) { this._tab("F"); return; }
+    if (has("tabB")) { this._tab("B"); return; }
+    if (has("padd")) { this._fc.planes.push({ name: `${this._t.fc.name} ${this._fc.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 }); this._fcDirty = true; this._renderPlanes(); return; }
+    const pdel = p.find((n) => n.dataset && n.dataset.pdel !== undefined);
+    if (pdel) { this._fc.planes.splice(+pdel.dataset.pdel, 1); this._fcDirty = true; this._renderPlanes(); return; }
     if (has("thrA") && this._E?.thra) { this._hass.callService("switch", "turn_on", { entity_id: this._E.thra }); return; }
     if (has("thrM") && this._E?.thra) { this._hass.callService("switch", "turn_off", { entity_id: this._E.thra }); return; }
     if (has("thrU") && this._E?.pfc) {
@@ -522,10 +557,91 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       if (s !== sec) { html += `<h3>${t.sections[s]}</h3>`; sec = s; }
       html += `<div class="fld" data-f="${key}"></div>`;
     });
-    inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>${html}<div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
+    const f = this._entry.forecast || {};
+    this._fc = JSON.parse(JSON.stringify(f)); this._fcDirty = false;
+    inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div>
+<div class="tabs"><button class="tab" id="tabF">${t.tabF}</button><button class="tab" id="tabB">${t.tabB}</button></div>
+<div id="paneF"></div>
+<div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>${html}</div>
+<div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
     this._renderFields();
+    this._renderForecast();
     dlg.style.display = "flex";
+    this._tab(this._entry.forecast ? "F" : "B");
     if (!cur.charge_limit_entity) this._detect();
+  }
+
+  _tab(which) {
+    const r = this.shadowRoot;
+    r.getElementById("paneF").style.display = which === "F" ? "" : "none";
+    r.getElementById("paneB").style.display = which === "B" ? "" : "none";
+    r.getElementById("tabF").classList.toggle("on", which === "F");
+    r.getElementById("tabB").classList.toggle("on", which === "B");
+  }
+
+  _renderForecast() {
+    const t = this._t, T = t.fc, pane = this.shadowRoot.getElementById("paneF"), f = this._fc;
+    if (!pane || !f.planes) { if (pane) pane.innerHTML = ""; return; }
+    pane.innerHTML = `<h3>${T.location}</h3><div class="fld" data-fc="location"></div>
+<h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
+<h3>${t.sections.par}</h3>${["inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].map((k) => `<div class="fld" data-fc="${k}"></div>`).join("")}`;
+    const SEL = {
+      location: { location: { radius: false } },
+      inverter_kw: { number: { min: 0.1, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } },
+      max_ac_kw: { number: { min: 0.1, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } },
+      losses: { number: { min: 0, max: 50, step: 0.5, mode: "box", unit_of_measurement: "%" } },
+      temp_coeff: { number: { min: -1, max: 0, step: 0.01, mode: "box", unit_of_measurement: "%/°C" } },
+      albedo: { number: { min: 0, max: 1, step: 0.01, mode: "box" } },
+      calibration_sensor: { entity: { domain: "sensor", device_class: ["energy", "power"] } },
+      ensemble_models: { select: { multiple: true, mode: "list", options: (f.models || []).map((m) => ({ value: m, label: m })) } },
+      update_minutes: { number: { min: 15, max: 240, step: 5, mode: "box", unit_of_measurement: "min" } },
+      forecast_days: { number: { min: 2, max: 14, step: 1, mode: "box" } },
+    };
+    Object.entries(SEL).forEach(([k, selector]) => {
+      const host = pane.querySelector(`[data-fc="${k}"]`);
+      const [label, help] = k === "location" ? ["", ""] : T[k];
+      const val = k === "location" ? { latitude: f.latitude, longitude: f.longitude } : f[k];
+      const set = (v) => {
+        if (k === "location") { if (v) { f.latitude = v.latitude; f.longitude = v.longitude; } }
+        else f[k] = v === undefined ? "" : v;
+        this._fcDirty = true;
+      };
+      if (this._haOk) {
+        const el = document.createElement("ha-selector");
+        el.hass = this._hass; el.selector = selector; el.label = label; el.helper = help;
+        el.value = val === "" || val === null ? undefined : val;
+        el.addEventListener("value-changed", (e) => set(e.detail.value));
+        host.appendChild(el);
+      } else if (k === "location") {
+        host.innerHTML = `<label>lat / lon</label> <input type="text" value="${esc(f.latitude)}, ${esc(f.longitude)}">`;
+        host.querySelector("input").addEventListener("change", (e) => { const [a, b] = e.target.value.split(",").map(Number); set({ latitude: a, longitude: b }); });
+      } else {
+        host.innerHTML = `<label>${esc(label)}</label> <input type="text" value="${esc(Array.isArray(val) ? val.join(",") : val ?? "")}"><div class="m">${esc(help)}</div>`;
+        host.querySelector("input").addEventListener("change", (e) => {
+          const v = e.target.value.trim();
+          set(k === "ensemble_models" ? v.split(",").map((x) => x.trim()).filter(Boolean) : k === "calibration_sensor" ? v : v === "" ? "" : +v);
+        });
+      }
+    });
+    this._renderPlanes();
+  }
+
+  _renderPlanes() {
+    const T = this._t.fc, box = this.shadowRoot.getElementById("planes"), f = this._fc;
+    if (!box) return;
+    box.innerHTML = `<div class="pl ph"><span>${T.name}</span><span>${T.azimuth}</span><span>${T.tilt}</span><span>${T.kwp}</span><span></span></div>` +
+      f.planes.map((p, i) => `<div class="pl" data-i="${i}"><input data-p="name" value="${esc(p.name ?? "")}"><input data-p="azimuth" type="number" min="0" max="360" step="1" value="${esc(p.azimuth ?? 180)}"><input data-p="tilt" type="number" min="0" max="90" step="1" value="${esc(p.tilt ?? 30)}"><input data-p="kwp" type="number" min="0.1" step="0.01" value="${esc(p.kwp ?? 5)}"><button class="rb" data-pdel="${i}" ${f.planes.length < 2 ? "disabled" : ""}>✕</button></div>`).join("");
+    box.querySelectorAll("input[data-p]").forEach((inp) => inp.addEventListener("change", () => {
+      const i = +inp.closest(".pl").dataset.i, k = inp.dataset.p;
+      f.planes[i][k] = k === "name" ? inp.value : +inp.value; this._fcDirty = true; this._planeTotal();
+    }));
+    this.shadowRoot.getElementById("padd").disabled = f.planes.length >= (f.max_planes || 8);
+    this._planeTotal();
+  }
+
+  _planeTotal() {
+    const tot = (this._fc.planes || []).reduce((a, p) => a + (+p.kwp || 0), 0);
+    const el = this.shadowRoot.getElementById("ptot"); if (el) el.textContent = `${this._t.fc.total}: ${fmtN(tot, 2)} kWp`;
   }
 
   async _detect() {
@@ -587,6 +703,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const settings = {};
     Object.entries(this._form || {}).forEach(([k, v]) => { if (v !== "" && v !== null && v !== undefined) settings[k] = v; });
     try {
+      if (this._fcDirty && this._fc?.planes) {
+        const f = this._fc, fs = {};
+        ["latitude", "longitude", "inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].forEach((k) => { fs[k] = f[k] ?? ""; });
+        await this._hass.callWS({ type: "solar_forecast_free/save_forecast", entry_id: this._entry.entry_id, settings: fs, planes: f.planes });
+      }
+      if (!settings.charge_limit_entity) { msgEl.textContent = t.saved; setTimeout(() => { this._closeSettings(); this._info = null; this._loadInfo(); }, 4000); return; }
       await this._hass.callWS({ type: "solar_forecast_free/save_battery", entry_id: this._entry.entry_id, settings });
       msgEl.textContent = t.saved;
       setTimeout(() => { this._closeSettings(); this._info = null; this._loadInfo(); }, 4000);

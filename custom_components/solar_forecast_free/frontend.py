@@ -10,17 +10,48 @@ try:  # Home Assistant 2026.x
 except ImportError:  # pragma: no cover
     import voluptuous as vol
 
+from types import MappingProxyType
+
 from homeassistant.components import frontend, panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
+from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 
-from .const import BATTERY_KEYS, DOMAIN, PANEL_URL, STATIC_URL
+from .const import (
+    BATTERY_KEYS,
+    CONF_ALBEDO,
+    CONF_AZIMUTH,
+    CONF_CALIBRATION_SENSOR,
+    CONF_ENSEMBLE_MODELS,
+    CONF_FORECAST_DAYS,
+    CONF_INVERTER_KW,
+    CONF_KWP,
+    CONF_LOSSES,
+    CONF_MAX_AC_KW,
+    CONF_NAME,
+    CONF_TEMP_COEFF,
+    CONF_TILT,
+    CONF_UPDATE_MINUTES,
+    DEFAULT_ALBEDO,
+    DEFAULT_ENSEMBLE_MODELS,
+    DEFAULT_FORECAST_DAYS,
+    DEFAULT_LOSSES,
+    DEFAULT_TEMP_COEFF,
+    DEFAULT_UPDATE_MINUTES,
+    DOMAIN,
+    ENSEMBLE_MODEL_OPTIONS,
+    MAX_PLANES,
+    MIN_UPDATE_MINUTES,
+    PANEL_URL,
+    STATIC_URL,
+    SUBENTRY_TYPE_PLANE,
+)
 from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -63,6 +94,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_info)
     websocket_api.async_register_command(hass, ws_save_battery)
     websocket_api.async_register_command(hass, ws_detect)
+    websocket_api.async_register_command(hass, ws_save_forecast)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -127,6 +159,7 @@ def ws_info(
                 "entities": _entities(hass, entry.entry_id),
                 "battery": coord.optimizer.card_info() if coord.optimizer else None,
                 "settings": {k: settings.get(k) for k in BATTERY_KEYS},
+                "forecast": _forecast_settings(entry, settings),
             }
         )
     connection.send_result(msg["id"], {"entries": entries, "is_admin": connection.user.is_admin})
@@ -168,3 +201,139 @@ def ws_detect(
     from .detect import detect_entities  # noqa: PLC0415
 
     connection.send_result(msg["id"], detect_entities(hass))
+
+
+FORECAST_NUMBERS = {
+    CONF_INVERTER_KW: (0.1, 10000.0),
+    CONF_MAX_AC_KW: (0.1, 10000.0),
+    CONF_LOSSES: (0.0, 50.0),
+    CONF_TEMP_COEFF: (-1.0, 0.0),
+    CONF_ALBEDO: (0.0, 1.0),
+    CONF_UPDATE_MINUTES: (MIN_UPDATE_MINUTES, 240),
+    CONF_FORECAST_DAYS: (2, 14),
+}
+
+
+def _forecast_settings(entry: SolarForecastConfigEntry, settings: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "latitude": settings.get("latitude"),
+        "longitude": settings.get("longitude"),
+        CONF_INVERTER_KW: settings.get(CONF_INVERTER_KW),
+        CONF_MAX_AC_KW: settings.get(CONF_MAX_AC_KW),
+        CONF_LOSSES: settings.get(CONF_LOSSES, DEFAULT_LOSSES),
+        CONF_TEMP_COEFF: settings.get(CONF_TEMP_COEFF, DEFAULT_TEMP_COEFF),
+        CONF_ALBEDO: settings.get(CONF_ALBEDO, DEFAULT_ALBEDO),
+        CONF_CALIBRATION_SENSOR: settings.get(CONF_CALIBRATION_SENSOR),
+        CONF_ENSEMBLE_MODELS: settings.get(CONF_ENSEMBLE_MODELS, DEFAULT_ENSEMBLE_MODELS),
+        CONF_UPDATE_MINUTES: settings.get(CONF_UPDATE_MINUTES, DEFAULT_UPDATE_MINUTES),
+        CONF_FORECAST_DAYS: settings.get(CONF_FORECAST_DAYS, DEFAULT_FORECAST_DAYS),
+        "models": list(ENSEMBLE_MODEL_OPTIONS),
+        "planes": [
+            {
+                "subentry_id": sub.subentry_id,
+                CONF_NAME: sub.data.get(CONF_NAME),
+                CONF_AZIMUTH: sub.data.get(CONF_AZIMUTH),
+                CONF_TILT: sub.data.get(CONF_TILT),
+                CONF_KWP: sub.data.get(CONF_KWP),
+            }
+            for sub in entry.get_subentries_of_type(SUBENTRY_TYPE_PLANE)
+        ],
+        "max_planes": MAX_PLANES,
+    }
+
+
+def _plane(raw: dict[str, Any]) -> dict[str, Any]:
+    name = str(raw.get(CONF_NAME) or "").strip() or "Plane"
+    azimuth = float(raw[CONF_AZIMUTH])
+    tilt = float(raw[CONF_TILT])
+    kwp = float(raw[CONF_KWP])
+    if not (0 <= azimuth <= 360 and 0 <= tilt <= 90 and 0 < kwp <= 10000):
+        raise ValueError(name)
+    return {CONF_NAME: name[:60], CONF_AZIMUTH: azimuth, CONF_TILT: tilt, CONF_KWP: kwp}
+
+
+def _plane_title(data: dict[str, Any]) -> str:
+    return (
+        f"{data[CONF_NAME]} ({data[CONF_KWP]:g} kWp, "
+        f"{int(data[CONF_AZIMUTH])}° / {int(data[CONF_TILT])}°)"
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/save_forecast",
+        vol.Required("entry_id"): str,
+        vol.Required("settings"): dict,
+        vol.Required("planes"): list,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_save_forecast(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Save the forecast settings and the planes chosen on the page (reloads the entry)."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], "not_found", "Entry not found")
+        return
+    try:
+        planes = [(p.get("subentry_id"), _plane(p)) for p in msg["planes"]]
+    except (KeyError, TypeError, ValueError) as err:
+        connection.send_error(msg["id"], "invalid_plane", f"Invalid plane: {err}")
+        return
+    if not planes or len(planes) > MAX_PLANES:
+        connection.send_error(msg["id"], "invalid_plane", f"1 to {MAX_PLANES} planes")
+        return
+    new = msg["settings"]
+    current = entry_settings(entry)
+    options = {k: current[k] for k in OPTION_KEYS if k in current}
+    try:
+        lat, lon = float(new["latitude"]), float(new["longitude"])
+        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+            raise ValueError("location")
+        options["latitude"], options["longitude"] = lat, lon
+        for key, (lo, hi) in FORECAST_NUMBERS.items():
+            value = new.get(key)
+            if value in (None, ""):
+                if key in (CONF_INVERTER_KW, CONF_MAX_AC_KW):
+                    options.pop(key, None)
+                continue
+            value = float(value)
+            if not lo <= value <= hi:
+                raise ValueError(key)
+            options[key] = int(value) if key in (CONF_UPDATE_MINUTES, CONF_FORECAST_DAYS) else value
+    except (KeyError, TypeError, ValueError) as err:
+        connection.send_error(msg["id"], "invalid", f"Invalid value: {err}")
+        return
+    if new.get(CONF_CALIBRATION_SENSOR):
+        options[CONF_CALIBRATION_SENSOR] = str(new[CONF_CALIBRATION_SENSOR])
+    else:
+        options.pop(CONF_CALIBRATION_SENSOR, None)
+    models = [m for m in new.get(CONF_ENSEMBLE_MODELS) or [] if m in ENSEMBLE_MODEL_OPTIONS]
+    options[CONF_ENSEMBLE_MODELS] = models
+
+    keep = {sid for sid, _ in planes if sid}
+    for sub in list(entry.get_subentries_of_type(SUBENTRY_TYPE_PLANE)):
+        if sub.subentry_id not in keep:
+            hass.config_entries.async_remove_subentry(entry, sub.subentry_id)
+    for sid, data in planes:
+        sub = entry.subentries.get(sid) if sid else None
+        if sub is not None:
+            if dict(sub.data) != data:
+                hass.config_entries.async_update_subentry(
+                    entry, sub, data=data, title=_plane_title(data)
+                )
+        else:
+            hass.config_entries.async_add_subentry(
+                entry,
+                ConfigSubentry(
+                    data=MappingProxyType(data),
+                    subentry_type=SUBENTRY_TYPE_PLANE,
+                    title=_plane_title(data),
+                    unique_id=None,
+                ),
+            )
+    hass.config_entries.async_update_entry(entry, options=options)
+    hass.config_entries.async_schedule_reload(entry.entry_id)
+    connection.send_result(msg["id"], {"ok": True})

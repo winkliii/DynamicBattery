@@ -171,6 +171,8 @@ alegi:
 | Alți consumatori mari (opțional) | Pompa de căldură, piscina, boilerul…; puterea lor de acum intră la consum până la apus, ca mașina |
 | Puterea PV, consumul casei, limita de injecție, prețul (opțional) | Doar pentru senzorii de câștig |
 
+**Toate setările pe pagină.** ⚙ Setări are două file: **☀ Prognoză** (locația, orientările / înclinările / kWp — adaugi, modifici, ștergi —, invertorul și limita AC, pierderile, coeficientul de temperatură, albedo, senzorul de calibrare, modelele meteo, intervalul de actualizare, zilele) și **🔋 Baterie**. Aceleași setări sunt și în *Setări → Dispozitive și servicii → Dynamic Battery → Configurează*.
+
 **Detectare automată.** La prima configurare și cu butonul **🔍 Detectează
 automat** din ⚙ Setări, integrarea caută prin entitățile tale și completează
 câmpurile: `number`-ul cu limita de încărcare, starea de încărcare, puterea

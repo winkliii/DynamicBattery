@@ -342,3 +342,47 @@ async def test_soc_settings_from_the_inverter(hass: HomeAssistant, mock_api, cal
     ttf = hass.states.get(_eid(hass, entry, "sensor", "battery_time_to_full"))
     assert float(ttf.state) == 480  # 40 % of 20 kWh at 1 kW
     assert opt.card_info()["soc_settings"]["backup"]["value"] == 30
+
+
+async def test_websocket_forecast_settings(
+    hass: HomeAssistant, hass_ws_client, mock_api, calls
+) -> None:
+    entry = await _setup(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "solar_forecast_free/info"})
+    fc = (await client.receive_json())["result"]["entries"][0]["forecast"]
+    assert len(fc["planes"]) == 2 and fc["losses"] == 10.0
+    planes = fc["planes"]
+    planes[0]["kwp"] = 7.5  # change one
+    planes = [
+        planes[0],
+        {"name": "East", "azimuth": 90, "tilt": 15, "kwp": 3},
+    ]  # remove one, add one
+    await client.send_json(
+        {
+            "id": 2,
+            "type": "solar_forecast_free/save_forecast",
+            "entry_id": entry.entry_id,
+            "settings": {**fc, "losses": 12, "calibration_sensor": ""},
+            "planes": planes,
+        }
+    )
+    res = await client.receive_json()
+    assert res["success"], res
+    await hass.async_block_till_done()
+    subs = {s.data["name"]: s.data for s in entry.subentries.values()}
+    assert set(subs) == {"South", "East"}
+    assert subs["South"]["kwp"] == 7.5 and subs["East"]["azimuth"] == 90
+    assert entry.options["losses"] == 12
+    assert entry.options["charge_limit_entity"] == LIMIT  # battery settings kept
+    # invalid plane refused
+    await client.send_json(
+        {
+            "id": 3,
+            "type": "solar_forecast_free/save_forecast",
+            "entry_id": entry.entry_id,
+            "settings": fc,
+            "planes": [{"name": "x", "azimuth": 400, "tilt": 10, "kwp": 1}],
+        }
+    )
+    assert not (await client.receive_json())["success"]

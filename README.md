@@ -167,6 +167,8 @@ charge optimisation** (or the **⚙ Settings** button on the page) and choose:
 | Other big loads (optional) | Heat pump, pool, water heater…; their power now counts as consumption until sunset, like the car |
 | PV power, house load, export limit, price (optional) | Only for the "gain" sensors |
 
+**All settings on the page.** ⚙ Settings has two tabs: **☀ Forecast** (location, orientations / tilts / kWp — add, change, remove —, inverter and AC limit, losses, temperature coefficient, albedo, calibration sensor, weather models, update interval, days) and **🔋 Battery**. The same settings are also in *Settings → Devices & services → Dynamic Battery → Configure*.
+
 **Automatic detection.** The first time, and with the **🔍 Detect
 automatically** button in ⚙ Settings, the integration looks through your
 entities and fills the fields: the charge-limit `number`, state of charge,
