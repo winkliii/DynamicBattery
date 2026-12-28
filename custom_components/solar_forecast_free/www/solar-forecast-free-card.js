@@ -68,6 +68,7 @@ const TXT = {
       done: "Gata. Valorile inițiale au fost puse înapoi. Verifică bifele și apasă Salvează.",
     },
     fc: {
+      useHome: "Folosește locația casei din Home Assistant", isHome: "✓ e locația casei din Home Assistant", notHome: "altă locație decât casa din Home Assistant",
       location: "Locația panourilor", inverter_kw: ["Puterea invertorului (kW)", "Limita de ieșire a invertorului; producția peste ea se taie."],
       max_ac_kw: ["Putere maximă AC (kW, opțional)", "Dacă e mai mică decât a invertorului (limitare)."],
       losses: ["Pierderi sistem (%)", "Cabluri, murdărie, umbre, invertor: de obicei 10–14 %."],
@@ -172,6 +173,7 @@ const TXT = {
       done: "Done. The original values were put back. Check the boxes and press Save.",
     },
     fc: {
+      useHome: "Use the home location from Home Assistant", isHome: "✓ this is the Home Assistant home location", notHome: "a different location than the Home Assistant home",
       location: "Location of the panels", inverter_kw: ["Inverter power (kW)", "Inverter output limit; production above it is cut."],
       max_ac_kw: ["Maximum AC power (kW, optional)", "If lower than the inverter's (limitation)."],
       losses: ["System losses (%)", "Cables, dirt, shading, inverter: usually 10–14 %."],
@@ -433,6 +435,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("dcheck")) { this._check(); return; }
     if (has("tabF")) { this._tab("F"); return; }
     if (has("tabB")) { this._tab("B"); return; }
+    if (has("phome") && this._fc) { const hc = this._hass.config || {}; this._fc.latitude = hc.latitude; this._fc.longitude = hc.longitude; this._fcDirty = true; this._renderForecast(); return; }
     if (has("padd")) { this._fc.planes.push({ name: `${this._t.fc.name} ${this._fc.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 }); this._fcDirty = true; this._renderPlanes(); return; }
     const pdel = p.find((n) => n.dataset && n.dataset.pdel !== undefined);
     if (pdel) { this._fc.planes.splice(+pdel.dataset.pdel, 1); this._fcDirty = true; this._renderPlanes(); return; }
@@ -644,7 +647,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   _renderForecast() {
     const t = this._t, T = t.fc, pane = this.shadowRoot.getElementById("paneF"), f = this._fc;
     if (!pane || !f.planes) { if (pane) pane.innerHTML = ""; return; }
-    pane.innerHTML = `<h3>${T.location}</h3><div class="fld" data-fc="location"></div>
+    const hc = this._hass.config || {}, atHome = Math.abs((+f.latitude || 0) - (hc.latitude || 0)) < 1e-4 && Math.abs((+f.longitude || 0) - (hc.longitude || 0)) < 1e-4;
+    pane.innerHTML = `<h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
 <h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div style="margin:8px 0;display:flex;align-items:center;gap:8px"><label for="pcount">${T.count}</label><select id="pcount" class="sel"></select></div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
 <h3>${t.sections.par}</h3>${["inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].map((k) => `<div class="fld" data-fc="${k}"></div>`).join("")}`;
     const SEL = {
