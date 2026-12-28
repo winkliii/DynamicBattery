@@ -4,6 +4,13 @@
 
 [Română](README.ro.md)
 
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=winkliii&repository=DynamicBattery&category=integration)
+[![Latest release](https://img.shields.io/github/v/release/winkliii/DynamicBattery?label=latest)](https://github.com/winkliii/DynamicBattery/releases/latest)
+
+**Links that always point to the newest version:** install / update from HACS with the button above
+(it opens the integration in your own Home Assistant), or download it from
+<https://github.com/winkliii/DynamicBattery/releases/latest>.
+
 A free PV production forecast and battery charge optimisation for Home Assistant. No account, no API key, no
 subscription. Weather comes from [Open-Meteo](https://open-meteo.com/), and the
 PV model runs locally inside Home Assistant.

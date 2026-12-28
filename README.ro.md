@@ -4,6 +4,13 @@
 
 [English](README.md)
 
+[![Deschide în HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=winkliii&repository=DynamicBattery&category=integration)
+[![Ultima versiune](https://img.shields.io/github/v/release/winkliii/DynamicBattery?label=ultima%20versiune)](https://github.com/winkliii/DynamicBattery/releases/latest)
+
+**Linkuri care duc mereu la ultima versiune:** instalare / actualizare din HACS cu butonul de mai sus
+(deschide integrarea în Home Assistant-ul tău), sau descărcare de la
+<https://github.com/winkliii/DynamicBattery/releases/latest>.
+
 Prognoză gratuită a producției fotovoltaice și optimizarea încărcării bateriei pentru Home Assistant, fără cont,
 fără cheie API și fără abonament. Datele meteo vin de la
 [Open-Meteo](https://open-meteo.com/), iar modelul PV rulează local, în
