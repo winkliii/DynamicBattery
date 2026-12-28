@@ -75,7 +75,8 @@
           "house_meter_separate": "I have a separate meter for the house in the panel",
           "house_meter_entity": "House meter",
           "car_meter_separate": "I have a separate smart meter on the EV charger",
-          "car_meter_entity": "EV charger smart meter"
+          "car_meter_entity": "EV charger smart meter",
+          "forecast_source": "Forecast used by the battery optimisation"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -98,7 +99,8 @@
           "house_meter_separate": "Tick if a meter in the panel measures only the house, without the car charger. Unticked: house = total consumption minus the car.",
           "house_meter_entity": "Power measured on the house alone (without the car). Used by \"Battery covers only the house\".",
           "car_meter_separate": "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used.",
-          "car_meter_entity": "Power measured by the charger's smart meter."
+          "car_meter_entity": "Power measured by the charger's smart meter.",
+          "forecast_source": "This integration's forecast, or another solar forecast installed in Home Assistant."
         }
       },
       "forecast": {
@@ -182,6 +184,14 @@
         "ecmwf_ifs025": "ECMWF IFS (51 members, 15 days)",
         "gfs_seamless": "NOAA GFS (31 members, 16 days)",
         "gem_global": "Canada GEM (21 members, 16 days)"
+      }
+    },
+    "forecast_source": {
+      "options": {
+        "internal": "Dynamic Battery (Open-Meteo, with P10)",
+        "solcast_solar": "Solcast",
+        "forecast_solar": "Forecast.Solar",
+        "open_meteo_solar_forecast": "Open-Meteo Solar Forecast"
       }
     }
   },

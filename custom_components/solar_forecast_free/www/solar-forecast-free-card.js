@@ -83,6 +83,9 @@ const TXT = {
       update_minutes: ["Actualizare prognoză (minute)", "Minimum 15."],
       forecast_days: ["Zile de prognoză", "2–14."],
       count: "Câte orientări ai:",
+      srcTitle: "Prognoza folosită de optimizarea bateriei", srcToday: "azi", srcNoP10: "fără P10 (se folosește P50)",
+      srcHelp: "Pe lângă prognoza integrării (Open-Meteo, cu P10), poți alege o altă prognoză solară instalată în Home Assistant. Optimizarea ia de acolo producția de azi și cea rămasă. Se aplică după Salvează.",
+      srcNone: "N-am găsit alte prognoze solare în Home Assistant (Solcast, Forecast.Solar, Open-Meteo Solar Forecast). Se folosește prognoza integrării.",
       mdl: { icon_seamless: "DWD ICON, Germania · 40 de variante, 7 zile · foarte bun în Europa", ecmwf_ifs025: "ECMWF, centrul european · 51 de variante, 15 zile · cel mai bun global", gfs_seamless: "NOAA GFS, SUA · 31 de variante, 16 zile", gem_global: "GEM, Canada · 21 de variante, 16 zile" },
       planes: "Orientări (câmpuri de panouri)", name: "Nume", azimuth: "Orientare °", tilt: "Înclinare °", kwp: "kWp",
       azHelp: "Orientare: 0° nord, 90° est, 180° sud, 270° vest.", add: "＋ Adaugă orientare", total: "Total",
@@ -195,6 +198,9 @@ const TXT = {
       update_minutes: ["Forecast update (minutes)", "At least 15."],
       forecast_days: ["Forecast days", "2–14."],
       count: "How many orientations:",
+      srcTitle: "Forecast used by the battery optimisation", srcToday: "today", srcNoP10: "no P10 (P50 is used)",
+      srcHelp: "Besides this integration's forecast (Open-Meteo, with P10) you can pick another solar forecast installed in Home Assistant. The optimisation takes today's and the remaining production from it. Applies after Save.",
+      srcNone: "No other solar forecast found in Home Assistant (Solcast, Forecast.Solar, Open-Meteo Solar Forecast). This integration's forecast is used.",
       mdl: { icon_seamless: "DWD ICON, Germany · 40 members, 7 days · very good in Europe", ecmwf_ifs025: "ECMWF, European centre · 51 members, 15 days · best global model", gfs_seamless: "NOAA GFS, USA · 31 members, 16 days", gem_global: "GEM, Canada · 21 members, 16 days" },
       planes: "Orientations (panel planes)", name: "Name", azimuth: "Azimuth °", tilt: "Tilt °", kwp: "kWp",
       azHelp: "Azimuth: 0° north, 90° east, 180° south, 270° west.", add: "＋ Add orientation", total: "Total",
@@ -461,6 +467,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("dcheck")) { this._check(); return; }
     if (has("tabF")) { this._tab("F"); return; }
     if (has("tabB")) { this._tab("B"); return; }
+    if (has("fsrc")) return;
     if (has("phome") && this._fc) { const hc = this._hass.config || {}; this._fc.latitude = hc.latitude; this._fc.longitude = hc.longitude; this._fcDirty = true; this._renderForecast(); return; }
     if (has("padd")) { this._fc.planes.push({ name: `${this._t.fc.name} ${this._fc.planes.length + 1}`, azimuth: 180, tilt: 30, kwp: 5 }); this._fcDirty = true; this._renderPlanes(); return; }
     const pdel = p.find((n) => n.dataset && n.dataset.pdel !== undefined);
@@ -644,6 +651,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     this._form = {};
     this._why = {}; this._alt = {};
     FIELDS.forEach(([, key, , def]) => { this._form[key] = cur[key] ?? (def === undefined ? "" : def); });
+    this._form.forecast_source = cur.forecast_source || "internal";
     let html = "", sec = "";
     FIELDS.forEach(([s, key]) => {
       if (s !== sec) { html += `<h3>${t.sections[s]}</h3>`; sec = s; }
@@ -676,7 +684,9 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const t = this._t, T = t.fc, pane = this.shadowRoot.getElementById("paneF"), f = this._fc;
     if (!pane || !f.planes) { if (pane) pane.innerHTML = ""; return; }
     const hc = this._hass.config || {}, atHome = Math.abs((+f.latitude || 0) - (hc.latitude || 0)) < 1e-4 && Math.abs((+f.longitude || 0) - (hc.longitude || 0)) < 1e-4;
-    pane.innerHTML = `<h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
+    const srcs = f.sources || [], fs = this._form.forecast_source || "internal";
+    const srcOpt = (s) => `<option value="${esc(s.key)}" ${s.key === fs ? "selected" : ""}>${esc(s.name)}${s.today_kwh !== null && s.today_kwh !== undefined ? ` · ${T.srcToday} ${fmtN(s.today_kwh, 1)} kWh` : ""}${s.key !== "internal" && s.p10 === false ? ` · ${T.srcNoP10}` : ""}</option>`;
+    pane.innerHTML = `<div class="chkbox"><b>📡 ${T.srcTitle}</b><div style="margin:6px 0"><select id="fsrc" class="sel" style="max-width:100%">${srcs.map(srcOpt).join("")}</select></div><div class="m">${srcs.length > 1 ? T.srcHelp : T.srcNone}</div></div><h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
 <h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div style="margin:8px 0;display:flex;align-items:center;gap:8px"><label for="pcount">${T.count}</label><select id="pcount" class="sel"></select></div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
 <h3>${t.sections.par}</h3>${["inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].map((k) => `<div class="fld" data-fc="${k}"></div>`).join("")}`;
     const SEL = {
@@ -730,6 +740,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       f.planes[i][k] = k === "name" ? inp.value : +inp.value; this._fcDirty = true; this._planeTotal();
     }));
     this.shadowRoot.getElementById("padd").disabled = f.planes.length >= (f.max_planes || 8);
+    const fsrc = this.shadowRoot.getElementById("fsrc");
+    if (fsrc) fsrc.onchange = () => { this._form.forecast_source = fsrc.value; };
     const cnt = this.shadowRoot.getElementById("pcount");
     if (cnt) {
       const max = f.max_planes || 8;

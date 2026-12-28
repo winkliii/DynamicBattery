@@ -43,6 +43,7 @@ from .const import (
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
     CONF_EXTRA_LOADS,
+    CONF_FC_SOURCE,
     CONF_FORECAST_DAYS,
     CONF_HOUSE_ENTITY,
     CONF_HOUSE_KW,
@@ -140,6 +141,18 @@ BATTERY_SCHEMA = vol.Schema(
         vol.Optional(CONF_EXPORT_ENTITY): _entity("sensor", "power"),
         vol.Optional(CONF_EXPORT_INVERT): selector.BooleanSelector(),
         vol.Optional(CONF_CAR_ENTITY): _entity("sensor", "power"),
+        vol.Optional(CONF_FC_SOURCE, default="internal"): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=[
+                    "internal",
+                    "solcast_solar",
+                    "forecast_solar",
+                    "open_meteo_solar_forecast",
+                ],
+                translation_key=CONF_FC_SOURCE,
+                mode=selector.SelectSelectorMode.DROPDOWN,
+            )
+        ),
         vol.Optional(CONF_CAR_METER_SEPARATE, default=False): selector.BooleanSelector(),
         vol.Optional(CONF_CAR_METER_ENTITY): _entity("sensor", "power"),
         vol.Optional(CONF_EXTRA_LOADS): _entity("sensor", "power", multiple=True),

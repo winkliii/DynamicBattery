@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.9.8"
+VERSION = "0.10.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -161,7 +161,10 @@ def ws_info(
                 "entities": _entities(hass, entry.entry_id),
                 "battery": coord.optimizer.card_info() if coord.optimizer else None,
                 "settings": {k: settings.get(k) for k in BATTERY_KEYS},
-                "forecast": _forecast_settings(entry, settings),
+                "forecast": {
+                    **_forecast_settings(entry, settings),
+                    "sources": _sources(hass, entry),
+                },
             }
         )
     connection.send_result(msg["id"], {"entries": entries, "is_admin": connection.user.is_admin})
@@ -363,3 +366,33 @@ async def ws_check_signs(
         connection.send_error(msg["id"], "check_failed", str(err))
         return
     connection.send_result(msg["id"], result)
+
+
+def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
+    """The built-in forecast plus the forecast integrations found in Home Assistant."""
+    from . import forecast_sources  # noqa: PLC0415
+
+    data = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    data = getattr(data, "data", None)
+    today = None
+    try:
+        from datetime import timedelta  # noqa: PLC0415
+
+        from homeassistant.util import dt as dt_util  # noqa: PLC0415
+
+        day = dt_util.now().date()
+        start = dt_util.as_utc(dt_util.start_of_local_day(day))
+        end = dt_util.as_utc(dt_util.start_of_local_day(day + timedelta(days=1)))
+        if data is not None:
+            today = round(data.energy(start, end), 2)
+    except Exception:  # noqa: BLE001 - only for display
+        today = None
+    return [
+        {
+            "key": "internal",
+            "name": "Dynamic Battery (Open-Meteo)",
+            "today_kwh": today,
+            "p10": True,
+        },
+        *forecast_sources.available(hass),
+    ]

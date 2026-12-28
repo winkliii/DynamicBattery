@@ -75,7 +75,8 @@
           "house_meter_separate": "Am contor separat pentru consumul casei în tablou",
           "house_meter_entity": "Contorul casei",
           "car_meter_separate": "Am smartmeter separat la stația de încărcare",
-          "car_meter_entity": "Smartmeter stație de încărcare"
+          "car_meter_entity": "Smartmeter stație de încărcare",
+          "forecast_source": "Prognoza folosită de optimizarea bateriei"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -98,7 +99,8 @@
           "house_meter_separate": "Bifează dacă ai în tablou un contor doar pentru casă, separat de stația mașinii. Nebifat: consumul casei = consumul total minus mașina.",
           "house_meter_entity": "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”.",
           "car_meter_separate": "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației.",
-          "car_meter_entity": "Puterea măsurată de smartmeterul stației."
+          "car_meter_entity": "Puterea măsurată de smartmeterul stației.",
+          "forecast_source": "Prognoza integrării sau altă prognoză solară instalată în Home Assistant."
         }
       },
       "forecast": {
@@ -182,6 +184,14 @@
         "ecmwf_ifs025": "ECMWF IFS (51 de membri, 15 zile)",
         "gfs_seamless": "NOAA GFS (31 de membri, 16 zile)",
         "gem_global": "Canada GEM (21 de membri, 16 zile)"
+      }
+    },
+    "forecast_source": {
+      "options": {
+        "internal": "Dynamic Battery (Open-Meteo, cu P10)",
+        "solcast_solar": "Solcast",
+        "forecast_solar": "Forecast.Solar",
+        "open_meteo_solar_forecast": "Open-Meteo Solar Forecast"
       }
     }
   },

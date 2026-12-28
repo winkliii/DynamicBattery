@@ -542,3 +542,43 @@ async def test_car_smart_meter(hass: HomeAssistant, mock_api, calls) -> None:
     )
     await hass.async_block_till_done()
     assert entry.runtime_data.optimizer.car_entity() == "sensor.car"
+
+
+async def test_forecast_from_other_integration(hass: HomeAssistant, mock_api, calls) -> None:
+    """Forecast.Solar entries (one per plane) are added; Solcast gives P10."""
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.solar_forecast_free import forecast_sources
+
+    reg = er.async_get(hass)
+    for uid, eid, val in (
+        ("a_today", "energy_production_today", "20"),
+        ("a_rem", "energy_production_today_remaining", "12"),
+        ("b_today", "energy_production_today_2", "8"),
+        ("b_rem", "energy_production_today_remaining_2", "5"),
+    ):
+        reg.async_get_or_create("sensor", "forecast_solar", uid, suggested_object_id=eid)
+        hass.states.async_set(f"sensor.{eid}", val, {"unit_of_measurement": "kWh"})
+    reg.async_get_or_create(
+        "sensor", "solcast_solar", "t", suggested_object_id="solcast_pv_forecast_forecast_today"
+    )
+    reg.async_get_or_create(
+        "sensor",
+        "solcast_solar",
+        "r",
+        suggested_object_id="solcast_pv_forecast_forecast_remaining_today",
+    )
+    hass.states.async_set(
+        "sensor.solcast_pv_forecast_forecast_today", "30", {"unit_of_measurement": "kWh"}
+    )
+    hass.states.async_set(
+        "sensor.solcast_pv_forecast_forecast_remaining_today",
+        "18",
+        {"unit_of_measurement": "kWh", "estimate10": 11},
+    )
+    assert forecast_sources.read(hass, "forecast_solar") == (28.0, 17.0, False)
+    assert forecast_sources.read(hass, "solcast_solar") == (30.0, 11.0, True)
+    keys = [s["key"] for s in forecast_sources.available(hass)]
+    assert keys == ["solcast_solar", "forecast_solar"]
+    entry = await _setup(hass, forecast_source="solcast_solar")
+    assert entry.runtime_data.optimizer._forecast() == (30.0, 11.0)  # noqa: SLF001

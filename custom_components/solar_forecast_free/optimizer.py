@@ -49,6 +49,7 @@ from .const import (
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
     CONF_EXTRA_LOADS,
+    CONF_FC_SOURCE,
     CONF_HOUSE_ENTITY,
     CONF_HOUSE_KW,
     CONF_HOUSE_SEPARATE,
@@ -411,7 +412,17 @@ class BatteryOptimizer:
     async def _sunset(self) -> None:
         await self.async_tick(restore=True)
 
+    def forecast_source(self) -> str:
+        """Which forecast the optimisation uses: the built-in one or another integration."""
+        return str(self.cfg.get(CONF_FC_SOURCE) or "internal")
+
     def _forecast(self) -> tuple[float | None, float | None]:
+        source = self.forecast_source()
+        if source != "internal":
+            from . import forecast_sources  # noqa: PLC0415
+
+            today, remaining, _p10 = forecast_sources.read(self.hass, source)
+            return today, remaining
         data = getattr(self.coordinator, "data", None)
         if data is None or data.first is None or data.last is None:
             return None, None
