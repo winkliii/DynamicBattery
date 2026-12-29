@@ -41,6 +41,7 @@ from .const import (
     CONF_BAT_POWER_ENTITY,
     CONF_BAT_POWER_INVERT,
     CONF_BAT_SOC_ENTITY,
+    CONF_BAT_VOLTAGE_ENTITY,
     CONF_CAPACITY_KWH,
     CONF_CAR_ENTITY,
     CONF_CAR_METER_ENTITY,
@@ -127,6 +128,7 @@ class Battery:
     capacity_kwh: float
     max_w: float | None  # set by hand; None = the entity's max
     discharge: str | None
+    voltage: str | None = None  # battery voltage sensor, for limits in A
 
 
 class BatteryOptimizer:
@@ -183,6 +185,7 @@ class BatteryOptimizer:
                 capacity_kwh=cap,
                 max_w=float(c[CONF_MAX_CHARGE_W]) if c.get(CONF_MAX_CHARGE_W) else None,
                 discharge=c.get(CONF_DISCHARGE_LIMIT_ENTITY) or None,
+                voltage=c.get(CONF_BAT_VOLTAGE_ENTITY) or None,
             )
         ]
         for item in c.get(CONF_EXTRA_BATTERIES) or []:
@@ -207,6 +210,7 @@ class BatteryOptimizer:
                     capacity_kwh=extra_cap,
                     max_w=extra_max,
                     discharge=item.get("discharge") or None,
+                    voltage=item.get("voltage") or None,
                 )
             )
         return out
@@ -217,7 +221,9 @@ class BatteryOptimizer:
             return bat.max_w
         state = self.hass.states.get(bat.limit)
         if state is not None and state.attributes.get("max") is not None:
-            return float(state.attributes["max"]) * self._limit_factor(state)
+            factor = self._limit_factor(state)
+            if factor is not None:
+                return float(state.attributes["max"]) * factor
         return 7500.0 if main else 0.0
 
     @property
@@ -259,7 +265,9 @@ class BatteryOptimizer:
         for b in self.batteries():
             state = self.hass.states.get(b.limit)
             if (value := _float(state)) is not None and state is not None:
-                total += value * self._limit_factor(state)
+                if (factor := self._limit_factor(state)) is None:
+                    continue
+                total += value * factor
                 seen = True
         return total if seen else None
 
@@ -449,7 +457,11 @@ class BatteryOptimizer:
         state = self.hass.states.get(entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             return False
-        value = watts / self._limit_factor(state)
+        factor = self._limit_factor(state)
+        if factor is None:
+            self.last_error = f"{entity_id} is in A: set the battery voltage sensor"
+            return False
+        value = watts / factor
         lo, hi = state.attributes.get("min"), state.attributes.get("max")
         if lo is not None:
             value = max(value, float(lo))
@@ -460,6 +472,8 @@ class BatteryOptimizer:
             value = round(round(value / step) * step, 6)
         if float(value).is_integer():
             value = int(value)
+        if _float(state) == float(value):
+            return True  # already there (a limit in A moves in big steps)
         await self.hass.services.async_call(
             "number", "set_value", {"entity_id": entity_id, "value": value}, blocking=True
         )
@@ -473,7 +487,9 @@ class BatteryOptimizer:
         for b in self._discharge_entities():
             state = self.hass.states.get(b.discharge or "")
             if (value := _float(state)) is not None and state is not None:
-                total += value * self._limit_factor(state)
+                if (factor := self._limit_factor(state)) is None:
+                    continue
+                total += value * factor
                 seen = True
         return total if seen else None
 
@@ -517,8 +533,9 @@ class BatteryOptimizer:
             self.discharge_normal = {}
             for b in bats:
                 state = st(b.discharge or "")
-                if (value := _float(state)) is not None and state is not None:
-                    self.discharge_normal[b.discharge or ""] = value * self._limit_factor(state)
+                factor = self._limit_factor(state) if state is not None else None
+                if (value := _float(state)) is not None and factor is not None:
+                    self.discharge_normal[b.discharge or ""] = value * factor
             await self._save()
         target = min(
             self.discharge_normal_w,
@@ -581,10 +598,20 @@ class BatteryOptimizer:
         now = dt_util.utcnow()
         return data.energy(start, end), data.energy(now, end, "p10")
 
-    @staticmethod
-    def _limit_factor(state: State) -> float:
+    def _limit_factor(self, state: State) -> float | None:
+        """W per unit of a limit entity: 1 for W, the battery voltage for A."""
         unit = str(state.attributes.get("unit_of_measurement") or "W").lower()
-        return POWER_UNITS.get(unit, 1.0)
+        if unit != "a":
+            return POWER_UNITS.get(unit, 1.0)
+        for b in self.batteries():
+            if state.entity_id in (b.limit, b.discharge):
+                volts = _float(self.hass.states.get(b.voltage or ""))
+                vs = self.hass.states.get(b.voltage or "")
+                if volts is not None and vs is not None:
+                    vu = str(vs.attributes.get("unit_of_measurement") or "V").lower()
+                    volts *= {"kv": 1000.0, "mv": 0.001}.get(vu, 1.0)
+                return volts if volts and 10 <= volts <= 1500 else None
+        return None
 
     def inputs(self, restore: bool = False) -> BatteryInputs:
         """Collect the current values."""
@@ -980,7 +1007,8 @@ class BatteryOptimizer:
         errors = [f"{e} is unavailable" for e in missing]
         for bat, watts in shares:
             try:
-                await self._write_w(bat.limit, watts)
+                if not await self._write_w(bat.limit, watts):
+                    errors.append(self.last_error or f"{bat.limit} is unavailable")
             except Exception as err:  # noqa: BLE001
                 errors.append(f"Could not set {bat.limit}: {err}")
                 _LOGGER.warning(errors[-1])
@@ -1161,6 +1189,10 @@ class BatteryOptimizer:
                     "power": b.power,
                     "invert": b.invert,
                     "capacity_kwh": b.capacity_kwh,
+                    "voltage": b.voltage,
+                    "limit_w_per_unit": self._limit_factor(st)
+                    if (st := self.hass.states.get(b.limit)) is not None
+                    else None,
                 }
                 for b in self.batteries()
             ],

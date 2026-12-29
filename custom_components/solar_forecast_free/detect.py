@@ -19,6 +19,7 @@ from .const import (
     CONF_BAT_POWER_ENTITY,
     CONF_BAT_POWER_INVERT,
     CONF_BAT_SOC_ENTITY,
+    CONF_BAT_VOLTAGE_ENTITY,
     CONF_CAPACITY_KWH,
     CONF_CAR_ENTITY,
     CONF_DISCHARGE_LIMIT_ENTITY,
@@ -33,6 +34,36 @@ from .const import (
 )
 
 POWER_UNITS = {"w", "kw", "mw"}
+# Most inverters other than Huawei limit the charge in amperes.
+MAX_CHARGE_WORDS = ("maximum_charging_power", "max_charging_power", "max_charge_power")
+MAX_CHARGE_CURRENT = (
+    "max_charge_current",
+    "max_charging_current",
+    "maximum_charge_current",
+    "maximum_charging_current",
+    "charge_max_current",
+    "maxchargecurrent",
+    "battery_charge_current",
+    "charge_current_limit",
+)
+MAX_DISCHARGE_CURRENT = (
+    "max_discharge_current",
+    "max_discharging_current",
+    "maximum_discharge_current",
+    "maximum_discharging_current",
+    "discharge_max_current",
+    "maxdischargecurrent",
+    "discharge_current_limit",
+)
+CURRENT_BAD = ("timed", "time_", "bms", "force", "grid", "charger", "ev_", "car", "pv_")
+
+
+def _is_limit_unit(c: _Candidate, words: tuple[str, ...]) -> bool:
+    """A power limit (W), or a current limit (A) with the right name."""
+    return c.unit in POWER_UNITS or (
+        c.unit == "a" and _has(c, *words) and not _has(c, *CURRENT_BAD)
+    )
+
 
 # Integrations whose sign conventions are known.
 # battery: True = the sensor is negative while charging.
@@ -45,10 +76,19 @@ SIGNS: dict[str, dict[str, bool]] = {
     "sunsynk": {"battery": True, "grid": True},
     "goodwe": {"battery": True, "grid": False},
     "solax_modbus": {"battery": False, "grid": False},
-    "solis_modbus": {"battery": False, "grid": False},
+    "solis_modbus": {"battery": True, "grid": True},
     "victron": {"battery": False, "grid": True},
 }
-INVERTER_PLATFORMS = set(SIGNS) | {"fronius", "sma", "enphase_envoy", "growatt_server", "solaredge"}
+INVERTER_PLATFORMS = set(SIGNS) | {
+    "solarman",
+    "sunsynk",
+    "solis",
+    "fronius",
+    "sma",
+    "enphase_envoy",
+    "growatt_server",
+    "solaredge",
+}
 
 
 @dataclass(slots=True)
@@ -124,14 +164,17 @@ def _bonus(c: _Candidate, inverter_entry: str | None) -> tuple[float, list[str]]
 def _limit(cands: list[_Candidate]) -> tuple[_Candidate, str] | None:
     scored = []
     for c in cands:
-        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+        if not c.entity_id.startswith("number.") or not _is_limit_unit(c, MAX_CHARGE_CURRENT):
             continue
         if not _has(c, "charg"):
             continue
         s, why = _bonus(c, None)
-        if _has(c, "maximum_charging_power", "max_charging_power", "max_charge_power"):
+        if _has(c, *MAX_CHARGE_WORDS):
             s += 5
             why.insert(0, "maximum charging power")
+        elif c.unit == "a":
+            s += 5
+            why.insert(0, "maximum charging current (A)")
         elif _has(c, "charge_power", "charging_power", "charge_limit"):
             s += 3
             why.insert(0, "charging power limit")
@@ -152,11 +195,13 @@ def _limits(cands: list[_Candidate]) -> list[tuple[float, _Candidate, str]]:
         return []
     scored = []
     for c in cands:
-        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+        if not c.entity_id.startswith("number.") or not _is_limit_unit(c, MAX_CHARGE_CURRENT):
             continue
         if c.platform != first[0].platform:
             continue
-        if not _has(c, "maximum_charging_power", "max_charging_power", "max_charge_power"):
+        if not _has(c, *MAX_CHARGE_WORDS, *MAX_CHARGE_CURRENT):
+            continue
+        if c.unit != first[0].unit and "a" in (c.unit, first[0].unit):
             continue
         if _has(c, "discharg", "grid", "charger", "ev_", "car", "scheduled", "feed"):
             continue
@@ -240,7 +285,7 @@ def _number_power(
 ) -> tuple[_Candidate, str] | None:
     scored = []
     for c in cands:
-        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+        if not c.entity_id.startswith("number.") or not _is_limit_unit(c, MAX_DISCHARGE_CURRENT):
             continue
         if not _has(c, *words):
             continue
@@ -259,11 +304,14 @@ def _soc(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str] | N
         if not c.entity_id.startswith("sensor.") or c.unit != "%":
             continue
         s, why = _bonus(c, inv)
-        if _has(c, "state_of_capacity", "state_of_charge", "_soc"):
+        if _has(c, "state_of_capacity", "state_of_charge", "_soc", "statement_of_charge"):
             s += 5
             why.insert(0, "state of charge")
+        elif _has(c, "battery_capacity") and not _has(c, "rated", "nominal", "remaining"):
+            s += 4
+            why.insert(0, "state of charge")
         elif c.device_class == "battery" and _has(c, "batter"):
-            s += 1
+            s += 3  # e.g. Deye (solarman): "Battery" in %
         else:
             continue
         if _has(c, "end_of", "cutoff", "backup", "min_", "max_", "target"):
@@ -298,6 +346,8 @@ def _battery_power(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate
             s -= 8
         if _has(c, "batteries"):
             s += 1
+        if _has(c, "_net", "signed"):
+            s += 2  # Solis: "Battery Power Net" has the sign, "Battery Power" not
         if re.search(r"battery_\d|pack_\d", c.text):
             s -= 3
         scored.append((s, c, ", ".join(why)))
@@ -504,12 +554,33 @@ def _export_sign_now(
     return export > 0
 
 
+def _voltage(cands: list[_Candidate], inv: str | None) -> tuple[_Candidate, str] | None:
+    """The battery voltage, needed to turn a limit in A into W."""
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("sensor.") or c.unit not in ("v", "kv"):
+            continue
+        if not _has(
+            c, "battery_voltage", "batteries_voltage", "batteries_bus_voltage", "bat_voltage"
+        ):
+            continue
+        s, why = _bonus(c, inv)
+        s += 4
+        why.insert(0, "battery voltage")
+        if _has(c, "cell", "max", "min", "bms", "pv", "pack_", "charge_voltage", "rated"):
+            s -= 6
+        scored.append((s, c, ", ".join(why)))
+    return _best(scored, 4)
+
+
 DISCHARGE_WORDS = (
     "maximum_discharging_power",
     "max_discharging_power",
     "max_discharge_power",
     "discharge_power_limit",
     "discharge_limit",
+    "maxdischargepower",
+    *MAX_DISCHARGE_CURRENT,
 )
 
 
@@ -551,6 +622,7 @@ def _multi(
             group, inv, DISCHARGE_WORDS, ("grid", "charger", "ev_", "car"), ""
         )
         cap = _kwh(hass, _capacity(group))
+        volt = _voltage(group, inv) if lim.unit == "a" else None
         sign = SIGNS.get(power[0].platform) if power else None
         if n == 0:
             # the first battery: its own sensors, not another inverter's
@@ -564,6 +636,9 @@ def _multi(
                 found[CONF_DISCHARGE_LIMIT_ENTITY] = discharge[0].entity_id
             if cap:
                 found[CONF_CAPACITY_KWH] = cap
+            if volt:
+                found[CONF_BAT_VOLTAGE_ENTITY] = volt[0].entity_id
+                why[CONF_BAT_VOLTAGE_ENTITY] = volt[1]
             continue
         extras.append(
             {
@@ -573,6 +648,7 @@ def _multi(
                 "invert": bool(sign and sign["battery"]),
                 "capacity_kwh": cap or "",
                 "discharge": discharge[0].entity_id if discharge else "",
+                "voltage": volt[0].entity_id if volt else "",
             }
         )
     if extras:
@@ -607,13 +683,7 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
             _number_power(
                 cands,
                 inv,
-                (
-                    "maximum_discharging_power",
-                    "max_discharging_power",
-                    "max_discharge_power",
-                    "discharge_power_limit",
-                    "discharge_limit",
-                ),
+                DISCHARGE_WORDS,
                 ("grid", "charger", "ev_", "car"),
                 "maximum discharging power",
             ),
@@ -640,6 +710,9 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         if res:
             found[key] = res[0].entity_id
             why[key] = res[1]
+    if limit and limit[0].unit == "a" and (volt := _voltage(cands, inv)):
+        found[CONF_BAT_VOLTAGE_ENTITY] = volt[0].entity_id
+        why[CONF_BAT_VOLTAGE_ENTITY] = volt[1]
     _multi(hass, cands, found, why)
     for key, (label, words, bad) in SOC_SETTINGS.items():
         if res := _soc_setting(cands, inv, words, bad):

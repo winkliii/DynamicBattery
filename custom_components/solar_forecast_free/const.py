@@ -118,6 +118,7 @@ CONF_CAR_METER_SEPARATE: Final = "car_meter_separate"
 CONF_CAR_METER_ENTITY: Final = "car_meter_entity"
 CONF_FC_SOURCE: Final = "forecast_source"
 CONF_APPROVE_NOTIFY: Final = "approve_notify"
+CONF_BAT_VOLTAGE_ENTITY: Final = "battery_voltage_entity"  # for charge limits in A
 CONF_EXTRA_BATTERIES: Final = (
     "extra_batteries"  # [{limit, soc, power, invert, capacity_kwh, discharge}]
 )
@@ -168,6 +169,7 @@ BATTERY_KEYS: Final = (
     CONF_FC_SOURCE,
     CONF_APPROVE_NOTIFY,
     CONF_EXTRA_BATTERIES,
+    CONF_BAT_VOLTAGE_ENTITY,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

@@ -24,6 +24,10 @@ Home Assistant.
   automatizările făcute pentru Solcast merg mai departe după ce schimbi
   entitățile.
 * **Prognoza solară în panoul Energie** (Energy dashboard).
+* **Limita de încărcare în W sau în A**: Huawei limitează încărcarea în W; Solis
+  (solis_modbus), Deye / Sunsynk (solarman), GoodWe, SolaX și Victron în amperi —
+  puterea se transformă în A cu senzorul de tensiune a bateriei (găsit automat).
+  Growatt (limita în %) și SolisCloud (fără limită de încărcare) nu sunt încă suportate.
 * **Mai multe invertoare, fiecare cu bateria lui**: de ex. trei invertoare cu trei
   baterii, două cu două sau două cu o singură baterie — găsite automat (după
   aparat). Optimizarea lucrează pe totaluri (capacitate, SOC cântărit cu

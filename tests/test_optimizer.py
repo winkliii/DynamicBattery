@@ -760,3 +760,31 @@ async def test_house_only_with_three_batteries(hass: HomeAssistant, mock_api, ca
     await opt.async_house_tick()
     assert [hass.states.get(e).state for e in ds] == ["5000"] * 3
     assert not opt.house_only_active
+
+
+async def test_charge_limit_in_amperes(hass: HomeAssistant, mock_api, calls) -> None:
+    """Solis / Deye / GoodWe: the limit is in A, turned into W with the battery voltage."""
+    amp = "number.solis_max_charge_current"
+    hass.states.async_set(amp, "100", {"min": 0, "max": 100, "step": 1, "unit_of_measurement": "A"})
+    hass.states.async_set("sensor.bat_v", "52.0", {"unit_of_measurement": "V"})
+    entry = await _setup(hass, charge_limit_entity=amp, battery_voltage_entity="sensor.bat_v")
+    opt = entry.runtime_data.optimizer
+    assert opt.max_charge_w == 5200
+    assert opt.limit_now_w() == 5200
+    seen: list = []
+
+    async def route(call: ServiceCall) -> None:
+        seen.append(call.data["value"])
+        eid = call.data["entity_id"]
+        hass.states.async_set(eid, str(call.data["value"]), dict(hass.states.get(eid).attributes))
+
+    hass.services.async_register("number", "set_value", route)
+    await opt._set_limit(2200)  # noqa: SLF001
+    assert seen == [42]  # 2200 W / 52 V
+    await opt._set_limit(2210)  # noqa: SLF001
+    assert seen == [42]  # the same amperes: not written again
+    # no voltage: nothing is written and the reason is shown
+    hass.states.async_set("sensor.bat_v", "unavailable")
+    await opt._set_limit(1000)  # noqa: SLF001
+    assert seen == [42]
+    assert "voltage" in opt.last_error

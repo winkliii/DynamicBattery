@@ -22,6 +22,10 @@ PV model runs locally inside Home Assistant.
   `estimate90`, `detailedForecast` every 30 minutes, `detailedHourly`), so
   automations written for Solcast keep working once you change the entity ids.
 * **Energy dashboard** solar forecast.
+* **Charge limit in W or in A**: Huawei limits the charge in W; Solis
+  (solis_modbus), Deye / Sunsynk (solarman), GoodWe, SolaX and Victron in amperes —
+  the power is turned into A with the battery voltage sensor (found automatically).
+  Growatt (limit in %) and SolisCloud (no charge-limit number) are not supported yet.
 * **More inverters, each with its battery**: e.g. three inverters with three
   batteries, two with two, or two with only one battery — found automatically
   (by device). The optimisation works on the totals (capacity, SOC weighted by

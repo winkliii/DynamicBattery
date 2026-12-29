@@ -76,7 +76,8 @@
           "house_meter_entity": "Contorul casei",
           "car_meter_separate": "Am smartmeter separat la stația de încărcare",
           "car_meter_entity": "Smartmeter stație de încărcare",
-          "forecast_source": "Prognoza folosită de optimizarea bateriei"
+          "forecast_source": "Prognoza folosită de optimizarea bateriei",
+          "battery_voltage_entity": "Tensiunea bateriei (pentru limita în A)"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -100,7 +101,8 @@
           "house_meter_entity": "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”.",
           "car_meter_separate": "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației.",
           "car_meter_entity": "Puterea măsurată de smartmeterul stației.",
-          "forecast_source": "Prognoza integrării sau altă prognoză solară instalată în Home Assistant."
+          "forecast_source": "Prognoza integrării sau altă prognoză solară instalată în Home Assistant.",
+          "battery_voltage_entity": "Doar dacă limita de încărcare e în amperi (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron)."
         }
       },
       "forecast": {

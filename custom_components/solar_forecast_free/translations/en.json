@@ -76,7 +76,8 @@
           "house_meter_entity": "House meter",
           "car_meter_separate": "I have a separate smart meter on the EV charger",
           "car_meter_entity": "EV charger smart meter",
-          "forecast_source": "Forecast used by the battery optimisation"
+          "forecast_source": "Forecast used by the battery optimisation",
+          "battery_voltage_entity": "Battery voltage (for a limit in A)"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -100,7 +101,8 @@
           "house_meter_entity": "Power measured on the house alone (without the car). Used by \"Battery covers only the house\".",
           "car_meter_separate": "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used.",
           "car_meter_entity": "Power measured by the charger's smart meter.",
-          "forecast_source": "This integration's forecast, or another solar forecast installed in Home Assistant."
+          "forecast_source": "This integration's forecast, or another solar forecast installed in Home Assistant.",
+          "battery_voltage_entity": "Only if the charge limit is in amperes (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron)."
         }
       },
       "forecast": {

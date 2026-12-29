@@ -254,6 +254,7 @@ async def test_detects_three_inverters_with_batteries(hass: HomeAssistant, devic
             "invert": False,
             "capacity_kwh": 5 * n,
             "discharge": f"number.inverter_maximum_discharging_power_{n}",
+            "voltage": "",
         }
         for n in (2, 3)
     ]
@@ -297,3 +298,123 @@ async def test_two_inverters_one_battery(
     assert f["battery_soc_entity"] == f"sensor.batteries_state_of_capacity{suf}"
     assert f["battery_power_entity"] == f"sensor.batteries_charge_discharge_power{suf}"
     assert f["charge_limit_entity"] == f"number.inverter_maximum_charging_power{suf}"
+
+
+# Names as the integrations make them (from their source code, December 2026).
+BRANDS = {
+    "solis_modbus": (
+        {
+            "number.solis_s6_eh1p6k_max_charge_current": ("number", None, "A"),
+            "number.solis_s6_eh1p6k_max_discharge_current": ("number", None, "A"),
+            "number.solis_s6_eh1p6k_backup_mode_soc": ("number", None, "%"),
+            "sensor.solis_s6_eh1p6k_battery_soc": ("sensor", "battery", "%"),
+            "sensor.solis_s6_eh1p6k_battery_voltage": ("sensor", "voltage", "V"),
+            "sensor.solis_s6_eh1p6k_battery_power": ("sensor", "power", "W"),
+            "sensor.solis_s6_eh1p6k_battery_power_net": ("sensor", "power", "W"),
+            "sensor.solis_s6_eh1p6k_grid_power_net": ("sensor", "power", "W"),
+            "sensor.solis_s6_eh1p6k_grid_export_power": ("sensor", "power", "W"),
+        },
+        "number.solis_s6_eh1p6k_max_charge_current",
+        "sensor.solis_s6_eh1p6k_battery_soc",
+        "sensor.solis_s6_eh1p6k_battery_power_net",
+        "sensor.solis_s6_eh1p6k_battery_voltage",
+        True,
+        "number.solis_s6_eh1p6k_max_discharge_current",
+    ),
+    "solarman": (
+        {
+            "number.deye_battery_max_charging_current": ("number", None, "A"),
+            "number.deye_battery_max_discharging_current": ("number", None, "A"),
+            "sensor.deye_battery": ("sensor", "battery", "%"),
+            "sensor.deye_battery_voltage": ("sensor", "voltage", "V"),
+            "sensor.deye_battery_power": ("sensor", "power", "W"),
+            "sensor.deye_grid_power": ("sensor", "power", "W"),
+        },
+        "number.deye_battery_max_charging_current",
+        "sensor.deye_battery",
+        "sensor.deye_battery_power",
+        "sensor.deye_battery_voltage",
+        True,
+        "number.deye_battery_max_discharging_current",
+    ),
+    "goodwe": (
+        {
+            "number.goodwe_battery_charge_current_limit": ("number", None, "A"),
+            "number.goodwe_battery_discharge_depth": ("number", None, "%"),
+            "sensor.goodwe_battery_state_of_charge": ("sensor", "battery", "%"),
+            "sensor.goodwe_battery_voltage": ("sensor", "voltage", "V"),
+            "sensor.goodwe_battery_power": ("sensor", "power", "W"),
+        },
+        "number.goodwe_battery_charge_current_limit",
+        "sensor.goodwe_battery_state_of_charge",
+        "sensor.goodwe_battery_power",
+        "sensor.goodwe_battery_voltage",
+        True,
+        None,
+    ),
+    "solax_modbus": (
+        {
+            "number.solax_battery_charge_max_current": ("number", None, "A"),
+            "number.solax_battery_discharge_max_current": ("number", None, "A"),
+            "sensor.solax_battery_capacity": ("sensor", "battery", "%"),
+            "sensor.solax_battery_voltage_charge": ("sensor", "voltage", "V"),
+            "sensor.solax_battery_power_charge": ("sensor", "power", "W"),
+            "sensor.solax_grid_feed_in_power": ("sensor", "power", "W"),
+        },
+        "number.solax_battery_charge_max_current",
+        "sensor.solax_battery_capacity",
+        "sensor.solax_battery_power_charge",
+        "sensor.solax_battery_voltage_charge",
+        False,
+        "number.solax_battery_discharge_max_current",
+    ),
+    "victron": (
+        {
+            "number.victron_settings_ess_maxchargecurrent": ("number", None, "A"),
+            "number.victron_settings_ess_maxdischargepower": ("number", None, "W"),
+            "sensor.victron_system_battery_soc": ("sensor", "battery", "%"),
+            "sensor.victron_system_battery_voltage": ("sensor", "voltage", "V"),
+            "sensor.victron_system_battery_power": ("sensor", "power", "W"),
+        },
+        "number.victron_settings_ess_maxchargecurrent",
+        "sensor.victron_system_battery_soc",
+        "sensor.victron_system_battery_power",
+        "sensor.victron_system_battery_voltage",
+        False,
+        "number.victron_settings_ess_maxdischargepower",
+    ),
+}
+
+
+@pytest.mark.parametrize("platform", list(BRANDS))
+async def test_detects_other_brands(hass: HomeAssistant, platform: str) -> None:
+    ents, limit, soc, power, volt, invert, discharge = BRANDS[platform]
+    entry = MockConfigEntry(domain=platform)
+    entry.add_to_hass(hass)
+    _add(hass, ents, platform, entry.entry_id)
+    _add(hass, OTHERS, "other", None)
+    f = detect_entities(hass)["found"]
+    assert f["charge_limit_entity"] == limit
+    assert f["battery_soc_entity"] == soc
+    assert f["battery_power_entity"] == power
+    assert f["battery_voltage_entity"] == volt
+    assert f["battery_power_invert"] is invert
+    assert f.get("discharge_limit_entity") == discharge
+
+
+async def test_two_solis_inverters(hass: HomeAssistant) -> None:
+    """Two Solis of the same model: the second one's entities end in _2."""
+    entry = MockConfigEntry(domain="solis_modbus")
+    entry.add_to_hass(hass)
+    ents = BRANDS["solis_modbus"][0]
+    _add(hass, ents, "solis_modbus", entry.entry_id)
+    _add(hass, {k + "_2": v for k, v in ents.items()}, "solis_modbus", entry.entry_id)
+    f = detect_entities(hass)["found"]
+    assert f["charge_limit_entity"] == "number.solis_s6_eh1p6k_max_charge_current"
+    (extra,) = f["extra_batteries"]
+    assert extra["limit"] == "number.solis_s6_eh1p6k_max_charge_current_2"
+    assert extra["soc"] == "sensor.solis_s6_eh1p6k_battery_soc_2"
+    assert extra["power"] == "sensor.solis_s6_eh1p6k_battery_power_net_2"
+    assert extra["voltage"] == "sensor.solis_s6_eh1p6k_battery_voltage_2"
+    assert extra["discharge"] == "number.solis_s6_eh1p6k_max_discharge_current_2"
+    assert extra["invert"] is True

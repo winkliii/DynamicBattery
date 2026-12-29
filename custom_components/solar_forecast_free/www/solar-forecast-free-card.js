@@ -95,8 +95,9 @@ const TXT = {
       battery_soc_entity: ["Starea de încărcare (SOC)", "Senzorul în % al bateriei."],
       battery_power_entity: ["Puterea bateriei", "Pozitivă la încărcare."],
       battery_power_invert: ["Inversează semnul puterii bateriei", "Bifează dacă senzorul e negativ la încărcare."],
+      battery_voltage_entity: ["Tensiunea bateriei (pentru limita în A)", "Doar dacă limita de încărcare e în amperi (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron): puterea = curentul × tensiunea bateriei."],
       extra_batteries: ["🔋 Alte invertoare cu baterie", "Bateria 1 = câmpurile de mai sus. Cu mai multe invertoare, fiecare cu bateria lui, adaugă-le aici (butonul „Detectează automat” le găsește). Optimizarea socotește pe totaluri și împarte puterea de încărcare după cât mai are fiecare baterie de umplut."],
-      xb: { n: "Bateria {n}", limit: "Limita de încărcare", soc: "Starea de încărcare (SOC)", power: "Puterea bateriei", invert: "Inversează semnul", cap: "Capacitate (kWh, gol = ca bateria 1)", discharge: "Limita de descărcare (opțional)", del: "✕ Scoate", add: "＋ Adaugă un invertor cu baterie", total: "Împreună: {n} baterii" },
+      xb: { n: "Bateria {n}", limit: "Limita de încărcare", soc: "Starea de încărcare (SOC)", power: "Puterea bateriei", invert: "Inversează semnul", cap: "Capacitate (kWh, gol = ca bateria 1)", discharge: "Limita de descărcare (opțional)", voltage: "Tensiunea bateriei (dacă limita e în A)", del: "✕ Scoate", add: "＋ Adaugă un invertor cu baterie", total: "Împreună: {n} baterii" },
       grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
       grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
       car_meter_separate: ["Am smartmeter separat la stația de încărcare", "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației."],
@@ -212,8 +213,9 @@ const TXT = {
       battery_soc_entity: ["State of charge (SOC)", "Battery % sensor."],
       battery_power_entity: ["Battery power", "Positive while charging."],
       battery_power_invert: ["Invert battery power sign", "Tick if the sensor is negative while charging."],
+      battery_voltage_entity: ["Battery voltage (for a limit in A)", "Only if the charge limit is in amperes (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron): power = current × battery voltage."],
       extra_batteries: ["🔋 Other inverters with a battery", "Battery 1 = the fields above. With more inverters, each with its own battery, add them here (\"Detect automatically\" finds them). The optimisation works on the totals and shares the charging power by what each battery still needs to fill."],
-      xb: { n: "Battery {n}", limit: "Charge limit", soc: "State of charge (SOC)", power: "Battery power", invert: "Invert the sign", cap: "Capacity (kWh, empty = as battery 1)", discharge: "Discharge limit (optional)", del: "✕ Remove", add: "＋ Add an inverter with a battery", total: "Together: {n} batteries" },
+      xb: { n: "Battery {n}", limit: "Charge limit", soc: "State of charge (SOC)", power: "Battery power", invert: "Invert the sign", cap: "Capacity (kWh, empty = as battery 1)", discharge: "Discharge limit (optional)", voltage: "Battery voltage (if the limit is in A)", del: "✕ Remove", add: "＋ Add an inverter with a battery", total: "Together: {n} batteries" },
       grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
       grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
       car_meter_separate: ["I have a separate smart meter on the EV charger", "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used."],
@@ -246,6 +248,7 @@ const FIELDS = [
   ["ent", "battery_soc_entity", { entity: { domain: "sensor", device_class: "battery" } }],
   ["ent", "battery_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "battery_power_invert", { boolean: {} }],
+  ["ent", "battery_voltage_entity", { entity: { domain: "sensor", device_class: "voltage" } }],
   ["ent", "extra_batteries", { custom: "batteries" }],
   ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "grid_export_invert", { boolean: {} }],
@@ -458,11 +461,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     return inv ? -v : v;
   }
 
-  _wOf(id, inv) {
+  _wOf(id, inv, vid) {
     const s = id ? this._hass.states[id] : undefined; if (!s) return NaN;
     let v = parseFloat(s.state); if (isNaN(v)) return NaN;
     const u = String(s.attributes.unit_of_measurement || "W").toLowerCase();
     if (u === "kw") v *= 1000; else if (u === "mw") v *= 1e6;
+    else if (u === "a") { const vv = parseFloat(this._hass.states[vid]?.state); if (isNaN(vv)) return NaN; v *= vv; }
     return inv ? -v : v;
   }
   _multi() { return (this._bats || []).length > 1; }
@@ -474,7 +478,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   }
   _sumAll(key, inv) {
     let a = 0, seen = false;
-    this._bats.forEach((b) => { const v = this._wOf(b[key], inv && b.invert); if (!isNaN(v)) { a += v; seen = true; } });
+    this._bats.forEach((b) => { const v = this._wOf(b[key], inv && b.invert, b.voltage); if (!isNaN(v)) { a += v; seen = true; } });
     return seen ? a : NaN;
   }
 
@@ -595,7 +599,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("injb").style.width = Math.max(0, Math.min(100, (z(inj) / mx) * 100)) + "%";
     $("injb").style.background = z(inj) >= z(pinj) ? C.pv : C.grid;
     $("injm").style.left = Math.min(100, (z(pinj) / mx) * 100) + "%";
-    let lim = this._multi() ? this._sumAll("limit", false) : this._pw("lim");
+    let lim = (this._bats || []).length ? this._sumAll("limit", false) : this._pw("lim");
     $("lim").textContent = fmtW(lim);
     $("lims").textContent = isNaN(lim) ? "" : lim >= mx ? t.noLimit : t.limited;
     $("limb").style.width = Math.max(0, Math.min(100, (z(lim) / mx) * 100)) + "%";
@@ -899,8 +903,9 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       invert: { boolean: {} },
       capacity_kwh: { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } },
       discharge: { entity: { domain: "number" } },
+      voltage: { entity: { domain: "sensor", device_class: "voltage" } },
     };
-    const NAMES = { limit: X.limit, soc: X.soc, power: X.power, invert: X.invert, capacity_kwh: X.cap, discharge: X.discharge };
+    const NAMES = { limit: X.limit, soc: X.soc, power: X.power, invert: X.invert, capacity_kwh: X.cap, discharge: X.discharge, voltage: X.voltage };
     list.forEach((item, i) => {
       const row = document.createElement("div");
       row.className = "xb";
@@ -925,7 +930,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       });
       box.appendChild(row);
     });
-    host.querySelector("[data-xadd]").addEventListener("click", () => { list.push({ limit: "", soc: "", power: "", invert: !!this._form.battery_power_invert, capacity_kwh: "", discharge: "" }); this._renderBatteries(host); });
+    host.querySelector("[data-xadd]").addEventListener("click", () => { list.push({ limit: "", soc: "", power: "", invert: !!this._form.battery_power_invert, capacity_kwh: "", discharge: "", voltage: "" }); this._renderBatteries(host); });
   }
 
   _closeSettings() { const d = this.shadowRoot.getElementById("dlg"); if (d) d.style.display = "none"; }
