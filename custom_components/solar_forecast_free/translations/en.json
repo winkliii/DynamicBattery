@@ -42,7 +42,7 @@
       },
       "battery": {
         "title": "Battery charge optimisation",
-        "description": "Optional. Choose your inverter's number entity with the maximum battery charging power and the sensors below; the integration then delays charging on sunny days so the battery fills with the surplus above the export threshold instead of early in the morning. Turn it on with the switch \"Battery optimisation\". Do not run it together with another automation that changes the same limit.",
+        "description": "Optional. Choose your inverter's number entity with the maximum battery charging power and the sensors below; the integration then delays charging on sunny days so the battery fills with the surplus above the export threshold instead of early in the morning. Turn it on with the switch \"Battery optimisation\". Do not run it together with another automation that changes the same limit.{found}",
         "data": {
           "charge_limit_entity": "Charge limit (number entity)",
           "battery_soc_entity": "Battery state of charge",
@@ -77,7 +77,8 @@
           "car_meter_separate": "I have a separate smart meter on the EV charger",
           "car_meter_entity": "EV charger smart meter",
           "forecast_source": "Forecast used by the battery optimisation",
-          "battery_voltage_entity": "Battery voltage (for a limit in A)"
+          "battery_voltage_entity": "Battery voltage (for a limit in A)",
+          "detect_again": "🔍 Detect again (new devices)"
         },
         "data_description": {
           "charge_limit_entity": "The inverter's maximum battery charging power, e.g. number.inverter_maximum_charging_power (Huawei), number.*_battery_charge_current is NOT suitable (current, not power).",
@@ -102,7 +103,8 @@
           "car_meter_separate": "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used.",
           "car_meter_entity": "Power measured by the charger's smart meter.",
           "forecast_source": "This integration's forecast, or another solar forecast installed in Home Assistant.",
-          "battery_voltage_entity": "Only if the charge limit is in amperes (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron)."
+          "battery_voltage_entity": "Only if the charge limit is in amperes (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron).",
+          "detect_again": "Fills only what is empty and adds the batteries of new inverters; what is set stays. Tick it and press Submit: the form comes back with what was found."
         }
       },
       "forecast": {

@@ -42,7 +42,7 @@
       },
       "battery": {
         "title": "Optimizarea încărcării bateriei",
-        "description": "Opțional. Alege entitatea number a invertorului cu puterea maximă de încărcare a bateriei și senzorii de mai jos; în zilele cu soare integrarea amână încărcarea, ca bateria să se umple cu surplusul de peste pragul de injecție, nu dimineața devreme. O pornești din comutatorul „Optimizare baterie”. Nu o rula împreună cu altă automatizare care schimbă aceeași limită.",
+        "description": "Opțional. Alege entitatea number a invertorului cu puterea maximă de încărcare a bateriei și senzorii de mai jos; în zilele cu soare integrarea amână încărcarea, ca bateria să se umple cu surplusul de peste pragul de injecție, nu dimineața devreme. O pornești din comutatorul „Optimizare baterie”. Nu o rula împreună cu altă automatizare care schimbă aceeași limită.{found}",
         "data": {
           "charge_limit_entity": "Limita de încărcare (entitate number)",
           "battery_soc_entity": "Starea de încărcare a bateriei",
@@ -77,7 +77,8 @@
           "car_meter_separate": "Am smartmeter separat la stația de încărcare",
           "car_meter_entity": "Smartmeter stație de încărcare",
           "forecast_source": "Prognoza folosită de optimizarea bateriei",
-          "battery_voltage_entity": "Tensiunea bateriei (pentru limita în A)"
+          "battery_voltage_entity": "Tensiunea bateriei (pentru limita în A)",
+          "detect_again": "🔍 Detectează din nou (dispozitive noi)"
         },
         "data_description": {
           "charge_limit_entity": "Puterea maximă de încărcare a bateriei din invertor, ex. number.inverter_maximum_charging_power (Huawei). Nu merge o entitate de curent (A).",
@@ -102,7 +103,8 @@
           "car_meter_separate": "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației.",
           "car_meter_entity": "Puterea măsurată de smartmeterul stației.",
           "forecast_source": "Prognoza integrării sau altă prognoză solară instalată în Home Assistant.",
-          "battery_voltage_entity": "Doar dacă limita de încărcare e în amperi (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron)."
+          "battery_voltage_entity": "Doar dacă limita de încărcare e în amperi (Solis, Deye, Sunsynk, GoodWe, SolaX, Victron).",
+          "detect_again": "Completează doar ce e gol și adaugă bateriile invertoarelor noi; ce ai setat rămâne. Bifează și apasă Trimite: formularul revine cu ce s-a găsit."
         }
       },
       "forecast": {

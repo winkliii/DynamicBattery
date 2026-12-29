@@ -57,6 +57,11 @@ const TXT = {
     detected: (n) => `Am găsit ${n} entități. Verifică-le (mai ales semnele) și apasă Salvează.`,
     detectedNone: "N-am găsit entitățile. Alege-le de mână.",
     signsUnknown: "Integrare necunoscută: verifică semnele (încărcare pozitivă, injecție pozitivă).",
+    redetect: "🔍 Detectează din nou (dispozitive noi)",
+    newFound: (list) => `Am găsit ce e nou: ${list}. Ce aveai setat a rămas. Verifică și apasă Salvează.`,
+    newNone: "N-am găsit nimic nou. Ce aveai setat a rămas.",
+    replaceAll: "Înlocuiește tot cu ce am găsit",
+    batteryOf: "bateria de pe",
     other: "Altele găsite:",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
     sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
@@ -175,6 +180,11 @@ const TXT = {
     detected: (n) => `Found ${n} entities. Check them (especially the signs) and press Save.`,
     detectedNone: "No entities found. Choose them by hand.",
     signsUnknown: "Unknown integration: check the signs (charging positive, export positive).",
+    redetect: "🔍 Detect again (new devices)",
+    newFound: (list) => `Found what is new: ${list}. What you had set stays. Check it and press Save.`,
+    newNone: "Nothing new found. What you had set stays.",
+    replaceAll: "Replace everything with what was found",
+    batteryOf: "the battery on",
     other: "Also found:",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
     sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
@@ -694,7 +704,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     inner.innerHTML = `<div class="h" style="margin-bottom:6px"><ha-icon icon="mdi:cog"></ha-icon>${t.settings} · ${esc(this._entry.title)}</div>
 <div class="tabs"><button class="tab" id="tabF">${t.tabF}</button><button class="tab" id="tabB">${t.tabB}</button></div>
 <div id="paneF"></div>
-<div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${t.detect}</button> <span class="m" id="ddmsg"></span></div>
+<div id="paneB" style="display:none"><div style="margin:6px 0 2px"><button class="btn" id="ddetect">${cur.charge_limit_entity ? t.redetect : t.detect}</button> <span class="m" id="ddmsg"></span></div>
 <div class="chkbox"><b>${t.chk.title}</b><div class="m" style="margin:4px 0 6px">${this._entry.battery?.can_check ? t.chk.text : t.chk.manual}</div>${this._entry.battery?.can_check ? `<button class="btn" id="dcheck">${t.chk.run}</button>` : ""}<div class="m" id="chkres"></div></div>${this._E?.hso ? `<div class="chkbox"><b>🚗 ${t.hso}</b><div style="margin:6px 0"><select id="dcar" class="sel"><option value="off">${t.carBat}</option><option value="on" ${this._hass.states[this._E.hso]?.state === "on" ? "selected" : ""}>${t.carSur}</option></select></div><div class="m">${t.carHelp}</div></div>` : ""}${html}</div>
 <div class="m" id="dmsg"></div><div class="act"><button class="btn" id="dcancel">${t.cancel}</button><button class="btn p" id="dsave">${t.save}</button></div>`;
     this._renderFields();
@@ -812,6 +822,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const t = this._t, m = this.shadowRoot.getElementById("ddmsg");
     if (!m) return;
     m.textContent = t.detecting;
+    if (this._entry?.settings?.charge_limit_entity) { await this._redetect(m); return; }
     try {
       const res = await this._hass.callWS({ type: "solar_forecast_free/detect" });
       const found = res.found || {};
@@ -819,6 +830,38 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       this._why = res.why || {}; this._alt = res.alternatives || {};
       const n = Object.keys(found).filter((k) => !k.endsWith("_invert")).length;
       m.textContent = n ? t.detected(n) + (res.signs_known ? "" : " " + t.signsUnknown) : t.detectedNone;
+      this._renderFields();
+    } catch (e) { m.textContent = String(e.message || e); }
+  }
+
+  async _redetect(m) {
+    // Already set up: fill only what is empty, add new inverters' batteries, keep the rest.
+    const t = this._t, F = this._form, empty = (v) => v === "" || v === null || v === undefined || (Array.isArray(v) && !v.length);
+    const name = (id) => this._hass.states[id]?.attributes?.friendly_name || id;
+    try {
+      const res = await this._hass.callWS({ type: "solar_forecast_free/detect" });
+      const found = res.found || {}, added = [];
+      Object.entries(found).forEach(([k, v]) => {
+        if (k === "extra_batteries" || k.endsWith("_invert") || !t.f[k]) return;
+        if (empty(F[k]) && !empty(v)) { F[k] = v; added.push(t.f[k][0]); if (res.why?.[k]) this._why[k] = res.why[k]; }
+      });
+      if (!Array.isArray(F.extra_batteries)) F.extra_batteries = [];
+      const used = new Set([F.charge_limit_entity, ...F.extra_batteries.map((b) => b.limit)]);
+      const news = (found.extra_batteries || []).filter((b) => !used.has(b.limit));
+      if (found.charge_limit_entity && !used.has(found.charge_limit_entity)) {
+        news.unshift({ limit: found.charge_limit_entity, soc: found.battery_soc_entity || "", power: found.battery_power_entity || "", invert: !!found.battery_power_invert, capacity_kwh: found.capacity_kwh || "", discharge: found.discharge_limit_entity || "", voltage: found.battery_voltage_entity || "" });
+      }
+      news.forEach((b) => { F.extra_batteries.push({ ...b }); added.push(`${t.batteryOf} ${name(b.limit)}`); });
+      this._alt = res.alternatives || {};
+      m.innerHTML = esc(added.length ? t.newFound(added.join(", ")) : t.newNone) + ` <a href="#" id="dreplace">${esc(t.replaceAll)}</a>`;
+      m.querySelector("#dreplace").addEventListener("click", (ev) => {
+        ev.preventDefault();
+        Object.entries(found).forEach(([k, v]) => { F[k] = v; });
+        this._why = res.why || {};
+        const n = Object.keys(found).filter((k) => !k.endsWith("_invert")).length;
+        m.textContent = t.detected(n) + (res.signs_known ? "" : " " + t.signsUnknown);
+        this._renderFields();
+      });
       this._renderFields();
     } catch (e) { m.textContent = String(e.message || e); }
   }

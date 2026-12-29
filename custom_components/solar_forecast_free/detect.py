@@ -760,3 +760,52 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         "alternatives": alternatives,
         "signs_known": signs_known,
     }
+
+
+def merge_new(current: dict[str, Any], found: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """What a new detection adds to saved settings, without changing what is set.
+
+    Empty settings are filled; batteries whose charge limit is not used yet are
+    added to the other batteries. Returns the new values and what was added.
+    """
+    out: dict[str, Any] = {}
+    added: list[str] = []
+    for key, value in found.items():
+        if key == CONF_EXTRA_BATTERIES or key.endswith("_invert"):
+            continue
+        if current.get(key) in (None, "", []) and value not in (None, "", []):
+            out[key] = value
+            added.append(key)
+    used = {current.get(CONF_BAT_LIMIT_ENTITY)}
+    extras = [dict(b) for b in current.get(CONF_EXTRA_BATTERIES) or [] if isinstance(b, dict)]
+    used |= {b.get("limit") for b in extras}
+    new = [b for b in found.get(CONF_EXTRA_BATTERIES) or [] if b.get("limit") not in used]
+    main = found.get(CONF_BAT_LIMIT_ENTITY)
+    if main and main not in used and current.get(CONF_BAT_LIMIT_ENTITY):
+        # the first battery found is another inverter than the one set: add it too
+        new.insert(
+            0,
+            {
+                "limit": main,
+                "soc": found.get(CONF_BAT_SOC_ENTITY, ""),
+                "power": found.get(CONF_BAT_POWER_ENTITY, ""),
+                "invert": bool(found.get(CONF_BAT_POWER_INVERT)),
+                "capacity_kwh": found.get(CONF_CAPACITY_KWH, ""),
+                "discharge": found.get(CONF_DISCHARGE_LIMIT_ENTITY, ""),
+                "voltage": found.get(CONF_BAT_VOLTAGE_ENTITY, ""),
+            },
+        )
+        for key in (
+            CONF_BAT_SOC_ENTITY,
+            CONF_BAT_POWER_ENTITY,
+            CONF_CAPACITY_KWH,
+            CONF_DISCHARGE_LIMIT_ENTITY,
+            CONF_BAT_VOLTAGE_ENTITY,
+        ):
+            out.pop(key, None)
+            if key in added:
+                added.remove(key)
+    if new:
+        out[CONF_EXTRA_BATTERIES] = extras + new
+        added += [f"battery {b['limit']}" for b in new]
+    return out, added

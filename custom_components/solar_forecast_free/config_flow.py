@@ -366,7 +366,14 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Battery charge optimisation: entities and parameters."""
-        current = entry_settings(self.config_entry)
+        current = {**entry_settings(self.config_entry), **getattr(self, "_found_new", {})}
+        if user_input is not None and user_input.get("detect_again"):
+            from .detect import detect_entities, merge_new  # noqa: PLC0415
+
+            entered = {k: v for k, v in user_input.items() if k in BATTERY_KEYS}
+            new, added = merge_new({**current, **entered}, detect_entities(self.hass)["found"])
+            self._found_new = {**getattr(self, "_found_new", {}), **new}
+            return self._battery_form({**current, **entered, **new}, added)
         if user_input is not None:
             data = {k: v for k, v in current.items() if k in OPTION_KEYS and k not in BATTERY_KEYS}
             in_form = {str(k) for k in BATTERY_SCHEMA.schema}
@@ -381,20 +388,30 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
             from .detect import detect_entities  # noqa: PLC0415
 
             detected = detect_entities(self.hass)["found"]
+        return self._battery_form({**detected, **current}, None)
+
+    def _battery_form(self, values: dict[str, Any], added: list[str] | None) -> ConfigFlowResult:
+        """The battery form; `added` = what a new detection found (None = not run)."""
+        if added is None:
+            found = ""
+        elif added:
+            found = "\n\n🔍 " + ", ".join(added)
+        else:
+            found = "\n\n🔍 —"
         return self.async_show_form(
             step_id="battery",
             data_schema=self.add_suggested_values_to_schema(
-                BATTERY_SCHEMA,
+                BATTERY_SCHEMA.extend(
+                    {vol.Optional("detect_again", default=False): selector.BooleanSelector()}
+                ),
                 {
                     **BATTERY_DEFAULTS,
-                    **detected,
                     **{
-                        k: v
-                        for k, v in current.items()
-                        if k in BATTERY_KEYS and v not in (None, "")
+                        k: v for k, v in values.items() if k in BATTERY_KEYS and v not in (None, "")
                     },
                 },
             ),
+            description_placeholders={"found": found},
         )
 
 

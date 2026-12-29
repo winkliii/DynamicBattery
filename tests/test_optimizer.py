@@ -788,3 +788,37 @@ async def test_charge_limit_in_amperes(hass: HomeAssistant, mock_api, calls) -> 
     await opt._set_limit(1000)  # noqa: SLF001
     assert seen == [42]
     assert "voltage" in opt.last_error
+
+
+async def test_options_detect_again(hass: HomeAssistant, mock_api, calls) -> None:
+    """In the options, "Detect again" brings the form back with only the new things filled."""
+    hass.states.async_set("number.l2", "5000", {"unit_of_measurement": "W", "max": 5000})
+    entry = await _setup(hass)
+    found = {
+        "charge_limit_entity": LIMIT,
+        "battery_soc_entity": "sensor.other_soc",
+        "discharge_limit_entity": "number.discharge",
+        "extra_batteries": [{"limit": "number.l2", "soc": "sensor.soc2"}],
+    }
+    from unittest.mock import patch
+
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "battery"}
+    )
+    with patch(
+        "custom_components.solar_forecast_free.detect.detect_entities",
+        return_value={"found": found},
+    ):
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {**BATTERY, "detect_again": True}
+        )
+    assert result["type"] is FlowResultType.FORM
+    assert "discharge_limit_entity" in result["description_placeholders"]["found"]
+    result = await hass.config_entries.options.async_configure(result["flow_id"], BATTERY)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    opts = entry.options
+    assert opts["battery_soc_entity"] == "sensor.soc"  # kept
+    assert opts["extra_batteries"] == [{"limit": "number.l2", "soc": "sensor.soc2"}]
+    assert "detect_again" not in opts

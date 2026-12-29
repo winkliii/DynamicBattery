@@ -418,3 +418,34 @@ async def test_two_solis_inverters(hass: HomeAssistant) -> None:
     assert extra["voltage"] == "sensor.solis_s6_eh1p6k_battery_voltage_2"
     assert extra["discharge"] == "number.solis_s6_eh1p6k_max_discharge_current_2"
     assert extra["invert"] is True
+
+
+async def test_detect_again_adds_only_what_is_new(hass: HomeAssistant) -> None:
+    """A second inverter added after setup: its battery is added, the rest stays."""
+    from custom_components.solar_forecast_free.detect import merge_new
+
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _huawei_three(hass, entry, True, inverters=(1, 2), batteries=(1, 2))
+    current = {
+        "charge_limit_entity": "number.inverter_maximum_charging_power",
+        "battery_soc_entity": "sensor.my_soc",  # chosen by hand: stays
+        "battery_power_entity": "sensor.batteries_charge_discharge_power",
+    }
+    new, added = merge_new(current, detect_entities(hass)["found"])
+    assert "battery_soc_entity" not in new
+    assert new["discharge_limit_entity"] == "number.inverter_maximum_discharging_power"
+    assert [b["limit"] for b in new["extra_batteries"]] == [
+        "number.inverter_maximum_charging_power_2"
+    ]
+    assert "battery number.inverter_maximum_charging_power_2" in added
+    # run again with the result saved: nothing more
+    again, more = merge_new({**current, **new}, detect_entities(hass)["found"])
+    assert "extra_batteries" not in again and not any(a.startswith("battery") for a in more)
+    # set up on inverter 2 alone, inverter 1 appears: inverter 1 is added as another battery
+    solo = {"charge_limit_entity": "number.inverter_maximum_charging_power_2"}
+    new, _ = merge_new(solo, detect_entities(hass)["found"])
+    assert [b["limit"] for b in new["extra_batteries"]] == [
+        "number.inverter_maximum_charging_power"
+    ]
+    assert "battery_soc_entity" not in new  # it belongs to inverter 1, not to the one set
