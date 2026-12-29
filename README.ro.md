@@ -24,6 +24,13 @@ Home Assistant.
   automatizările făcute pentru Solcast merg mai departe după ce schimbi
   entitățile.
 * **Prognoza solară în panoul Energie** (Energy dashboard).
+* **Mai multe invertoare, fiecare cu bateria lui**: de ex. trei invertoare cu trei
+  baterii, două cu două sau două cu o singură baterie — găsite automat (după
+  aparat). Optimizarea lucrează pe totaluri (capacitate, SOC cântărit cu
+  capacitatea, puterea de încărcare) și împarte o putere de încărcare globală
+  între baterii după cât mai are fiecare de umplut; bateria plină sau
+  indisponibilă primește 0, iar celelalte îi preiau partea. Managerii de energie
+  din fața invertoarelor (SmartGuard, EMMA, dongle) sunt lăsați deoparte.
 * **Aprobare de pe telefon**: când pornirea optimizării e recomandată, telefoanele
   bifate (aplicația Home Assistant) primesc o notificare cu **Pornește** /
   **Doar azi** (se oprește la apus) / **Nu**. Pornește doar dacă aprobi.

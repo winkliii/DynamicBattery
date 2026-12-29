@@ -1,5 +1,6 @@
 """Finding the battery entities in Home Assistant."""
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -149,3 +150,150 @@ async def test_export_sign_checked_at_night(hass: HomeAssistant) -> None:
     assert res["found"]["grid_export_entity"] == "sensor.emma_feed_in_power"
     assert res["found"]["grid_export_invert"] is True
     assert "sign checked" in res["why"]["grid_export_entity"]
+
+
+def _huawei_three(
+    hass: HomeAssistant,
+    entry,
+    devices: bool,
+    inverters=(1, 2, 3),
+    batteries=(1, 2, 3),
+    bare_limit=False,
+) -> None:
+    """Huawei inverters behind a SmartGuard; `batteries` = the ones with a battery."""
+    from homeassistant.helpers import device_registry as dr
+
+    reg = er.async_get(hass)
+    dev = dr.async_get(hass)
+    guard = dev.async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={("huawei_solar", "guard")}, name="SmartGuard"
+    )
+    made: dict = {}
+    for n in inverters:
+        suf = "" if n == 1 else f"_{n}"
+        inv = dev.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={("huawei_solar", f"inv{n}")},
+            name="Inverter",
+            via_device_id=made["inv1"].id if n > 1 else guard.id,
+        )
+        made[f"inv{n}"] = inv
+        bat = dev.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={("huawei_solar", f"bat{n}")},
+            name="Batteries",
+            via_device_id=inv.id,
+        )
+        pack = dev.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers={("huawei_solar", f"pack{n}")},
+            name="Battery 1",
+            via_device_id=bat.id,
+        )
+        rows = {
+            f"number.inverter_maximum_charging_power{suf}": ("W", None, inv, "5000"),
+            f"number.inverter_maximum_discharging_power{suf}": ("W", None, inv, "5000"),
+            f"number.inverter_power_derating{suf}": ("W", None, inv, "10000"),
+            f"number.inverter_grid_charge_maximum_power{suf}": ("W", None, inv, "5000"),
+            f"number.inverter_end_of_charge_soc{suf}": ("%", None, inv, "100"),
+            f"sensor.batteries_state_of_capacity{suf}": ("%", "battery", bat, str(20 * n)),
+            f"sensor.batteries_charge_discharge_power{suf}": ("W", "power", bat, "100"),
+            f"sensor.batteries_rated_capacity{suf}": ("Wh", "energy", bat, str(5000 * n)),
+            f"sensor.battery_1_state_of_capacity{suf}": ("%", "battery", pack, "50"),
+            f"sensor.battery_1_charge_discharge_power{suf}": ("W", "power", pack, "100"),
+        }
+        if n not in batteries:
+            keep = ("power_derating",) + (("maximum_charging_power",) if bare_limit else ())
+            rows = {k: v for k, v in rows.items() if any(w in k for w in keep)}
+        for eid, (unit, dc, device, value) in rows.items():
+            reg.async_get_or_create(
+                eid.split(".")[0],
+                "huawei_solar",
+                eid,
+                suggested_object_id=eid.split(".", 1)[1],
+                config_entry=entry,
+                device_id=device.id if devices else None,
+            )
+            attrs = {"unit_of_measurement": unit}
+            if dc:
+                attrs["device_class"] = dc
+            hass.states.async_set(eid, value, attrs)
+    for eid, unit in (
+        ("sensor.smartguard_battery_charge_discharge_power", "W"),
+        ("number.smartguard_maximum_charging_power", "W"),
+        ("sensor.smartguard_state_of_capacity", "%"),
+    ):
+        reg.async_get_or_create(
+            eid.split(".")[0],
+            "huawei_solar",
+            eid,
+            suggested_object_id=eid.split(".", 1)[1],
+            config_entry=entry,
+            device_id=guard.id if devices else None,
+        )
+        hass.states.async_set(eid, "1", {"unit_of_measurement": unit})
+
+
+@pytest.mark.parametrize("devices", [True, False])
+async def test_detects_three_inverters_with_batteries(hass: HomeAssistant, devices: bool) -> None:
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _huawei_three(hass, entry, devices)
+    _add(hass, OTHERS, "other", None)
+    f = detect_entities(hass)["found"]
+    assert f["charge_limit_entity"] == "number.inverter_maximum_charging_power"
+    assert f["battery_soc_entity"] == "sensor.batteries_state_of_capacity"
+    assert f["battery_power_entity"] == "sensor.batteries_charge_discharge_power"
+    assert f["discharge_limit_entity"] == "number.inverter_maximum_discharging_power"
+    assert f["capacity_kwh"] == 5
+    assert f["extra_batteries"] == [
+        {
+            "limit": f"number.inverter_maximum_charging_power_{n}",
+            "soc": f"sensor.batteries_state_of_capacity_{n}",
+            "power": f"sensor.batteries_charge_discharge_power_{n}",
+            "invert": False,
+            "capacity_kwh": 5 * n,
+            "discharge": f"number.inverter_maximum_discharging_power_{n}",
+        }
+        for n in (2, 3)
+    ]
+
+
+async def test_one_inverter_has_no_extra_batteries(hass: HomeAssistant) -> None:
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _add(hass, HUAWEI, "huawei_solar", entry.entry_id)
+    assert "extra_batteries" not in detect_entities(hass)["found"]
+
+
+@pytest.mark.parametrize("devices", [True, False])
+async def test_two_inverters_two_batteries(hass: HomeAssistant, devices: bool) -> None:
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _huawei_three(hass, entry, devices, inverters=(1, 2), batteries=(1, 2))
+    f = detect_entities(hass)["found"]
+    assert f["charge_limit_entity"] == "number.inverter_maximum_charging_power"
+    assert [b["limit"] for b in f["extra_batteries"]] == [
+        "number.inverter_maximum_charging_power_2"
+    ]
+    assert f["extra_batteries"][0]["soc"] == "sensor.batteries_state_of_capacity_2"
+
+
+@pytest.mark.parametrize("devices", [True, False])
+@pytest.mark.parametrize("battery_on", [1, 2])
+@pytest.mark.parametrize("bare_limit", [False, True])
+async def test_two_inverters_one_battery(
+    hass: HomeAssistant, devices: bool, battery_on: int, bare_limit: bool
+) -> None:
+    """Only one inverter has a battery: it is the one controlled, no extra batteries."""
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _huawei_three(
+        hass, entry, devices, inverters=(1, 2), batteries=(battery_on,), bare_limit=bare_limit
+    )
+    f = detect_entities(hass)["found"]
+    suf = "" if battery_on == 1 else "_2"
+    assert "extra_batteries" not in f
+    assert f["battery_soc_entity"] == f"sensor.batteries_state_of_capacity{suf}"
+    assert f["battery_power_entity"] == f"sensor.batteries_charge_discharge_power{suf}"
+    assert f["charge_limit_entity"] == f"number.inverter_maximum_charging_power{suf}"

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
@@ -18,10 +19,12 @@ from .const import (
     CONF_BAT_POWER_ENTITY,
     CONF_BAT_POWER_INVERT,
     CONF_BAT_SOC_ENTITY,
+    CONF_CAPACITY_KWH,
     CONF_CAR_ENTITY,
     CONF_DISCHARGE_LIMIT_ENTITY,
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
+    CONF_EXTRA_BATTERIES,
     CONF_EXTRA_LOADS,
     CONF_MAX_SOC_ENTITY,
     CONF_MIN_SOC_ENTITY,
@@ -56,6 +59,7 @@ class _Candidate:
     config_entry: str | None
     device_class: str | None
     unit: str
+    device: str | None = None
 
 
 def _norm(value: Any) -> str:
@@ -81,6 +85,7 @@ def _candidates(hass: HomeAssistant) -> list[_Candidate]:
                 config_entry=entry.config_entry_id if entry else None,
                 device_class=state.attributes.get("device_class"),
                 unit=str(state.attributes.get("unit_of_measurement") or "").lower(),
+                device=entry.device_id if entry else None,
             )
         )
     return out
@@ -134,8 +139,96 @@ def _limit(cands: list[_Candidate]) -> tuple[_Candidate, str] | None:
             s += 1
         if _has(c, "discharg", "grid", "charger", "ev_", "car", "scheduled", "feed"):
             s -= 8
+        if _has(c, *HUB_WORDS):
+            s -= 2  # an energy manager in front of the inverters
         scored.append((s, c, ", ".join(why)))
     return _best(scored, 3)
+
+
+def _limits(cands: list[_Candidate]) -> list[tuple[float, _Candidate, str]]:
+    """Every battery charge-limit number, best first (one per inverter)."""
+    first = _limit(cands)
+    if first is None:
+        return []
+    scored = []
+    for c in cands:
+        if not c.entity_id.startswith("number.") or c.unit not in POWER_UNITS:
+            continue
+        if c.platform != first[0].platform:
+            continue
+        if not _has(c, "maximum_charging_power", "max_charging_power", "max_charge_power"):
+            continue
+        if _has(c, "discharg", "grid", "charger", "ev_", "car", "scheduled", "feed"):
+            continue
+        if _has(c, *HUB_WORDS):
+            continue  # an energy manager in front of the inverters, not one battery
+        scored.append((0.0 if c is first[0] else 1.0, c, first[1]))
+    seen: set[str] = set()
+    one_each = []
+    for item in sorted(scored, key=lambda i: (i[0], len(i[1].entity_id), i[1].entity_id)):
+        if item[1].device and item[1].device in seen:
+            continue  # one charge limit per inverter
+        if item[1].device:
+            seen.add(item[1].device)
+        one_each.append(item)
+    scored = one_each
+    scored.sort(key=lambda i: (i[0], len(i[1].entity_id), i[1].entity_id))
+    if not scored or scored[0][1] is not first[0]:
+        scored.insert(0, (0.0, first[0], first[1]))
+    return scored
+
+
+HUB_WORDS = ("emma", "smartguard", "smart_guard", "sdongle", "dongle", "smartlogger")
+
+
+def _suffix(entity_id: str) -> str:
+    m = re.search(r"_(\d+)$", entity_id.split(".", 1)[1])
+    return m.group(1) if m else ""
+
+
+def _groups(
+    hass: HomeAssistant, cands: list[_Candidate], limits: list[_Candidate]
+) -> list[list[_Candidate]]:
+    """The entities of each inverter + its battery, one list per charge limit.
+
+    An entity belongs to the inverter whose device it is on, or whose device is
+    above it (a battery device hangs from its inverter). With no devices, the
+    number at the end of the entity id tells them apart (`_2`, `_3`).
+    """
+    devices = dr.async_get(hass)
+    owners = {c.device: i for i, c in enumerate(limits) if c.device}
+    use_devices = len(owners) == len(limits)
+    groups: list[list[_Candidate]] = [[] for _ in limits]
+    suffixes = [_suffix(c.entity_id) for c in limits]
+    for c in cands:
+        if _has(c, *HUB_WORDS):
+            continue
+        if use_devices:
+            dev, seen = c.device, set()
+            while dev and dev not in owners and dev not in seen:
+                seen.add(dev)
+                d = devices.async_get(dev)
+                dev = d.via_device_id if d else None
+            if dev in owners:
+                groups[owners[dev]].append(c)
+        elif c.platform == limits[0].platform:
+            suf = _suffix(c.entity_id)
+            if suf in suffixes:
+                groups[suffixes.index(suf)].append(c)
+    return groups
+
+
+def _capacity(cands: list[_Candidate]) -> str | None:
+    """Rated battery capacity in kWh, if a sensor says it."""
+    for c in sorted(cands, key=lambda c: len(c.entity_id)):
+        if not c.entity_id.startswith("sensor.") or c.unit not in ("wh", "kwh"):
+            continue
+        if not _has(c, "rated_capacity", "battery_capacity", "nominal_capacity", "usable_capacity"):
+            continue
+        if re.search(r"battery_\d|pack_\d", c.text):
+            continue
+        return c.entity_id
+    return None
 
 
 def _number_power(
@@ -411,6 +504,86 @@ def _export_sign_now(
     return export > 0
 
 
+DISCHARGE_WORDS = (
+    "maximum_discharging_power",
+    "max_discharging_power",
+    "max_discharge_power",
+    "discharge_power_limit",
+    "discharge_limit",
+)
+
+
+def _kwh(hass: HomeAssistant, entity_id: str | None) -> float | None:
+    state = hass.states.get(entity_id) if entity_id else None
+    if state is None:
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    if str(state.attributes.get("unit_of_measurement") or "").lower() == "wh":
+        value /= 1000
+    return round(value, 2) if 0.5 <= value <= 2000 else None
+
+
+def _multi(
+    hass: HomeAssistant, cands: list[_Candidate], found: dict[str, Any], why: dict[str, str]
+) -> None:
+    """More inverters with a battery each: one entry per battery after the first."""
+    limits = [c for _, c, _ in _limits(cands)]
+    if len(limits) < 2:
+        return
+    groups = _groups(hass, cands, limits)
+    # only the inverters that really have a battery (a SOC of their own)
+    pairs = [(lim, g) for lim, g in zip(limits, groups, strict=True) if _soc(g, lim.config_entry)]
+    if not pairs:
+        return
+    if pairs[0][0] is not limits[0]:
+        # the best charge limit is on an inverter without a battery: use the one with it
+        found[CONF_BAT_LIMIT_ENTITY] = pairs[0][0].entity_id
+        why[CONF_BAT_LIMIT_ENTITY] += ", the inverter that has the battery"
+    extras: list[dict[str, Any]] = []
+    for n, (lim, group) in enumerate(pairs):
+        inv = lim.config_entry
+        soc = _soc(group, inv)
+        power = _battery_power(group, inv)
+        discharge = _number_power(
+            group, inv, DISCHARGE_WORDS, ("grid", "charger", "ev_", "car"), ""
+        )
+        cap = _kwh(hass, _capacity(group))
+        sign = SIGNS.get(power[0].platform) if power else None
+        if n == 0:
+            # the first battery: its own sensors, not another inverter's
+            if soc:
+                found[CONF_BAT_SOC_ENTITY] = soc[0].entity_id
+                why[CONF_BAT_SOC_ENTITY] = soc[1] + ", same inverter as the charge limit"
+            if power:
+                found[CONF_BAT_POWER_ENTITY] = power[0].entity_id
+                why[CONF_BAT_POWER_ENTITY] = power[1] + ", same inverter as the charge limit"
+            if discharge:
+                found[CONF_DISCHARGE_LIMIT_ENTITY] = discharge[0].entity_id
+            if cap:
+                found[CONF_CAPACITY_KWH] = cap
+            continue
+        extras.append(
+            {
+                "limit": lim.entity_id,
+                "soc": soc[0].entity_id,
+                "power": power[0].entity_id if power else "",
+                "invert": bool(sign and sign["battery"]),
+                "capacity_kwh": cap or "",
+                "discharge": discharge[0].entity_id if discharge else "",
+            }
+        )
+    if extras:
+        found[CONF_EXTRA_BATTERIES] = extras
+        why[CONF_EXTRA_BATTERIES] = f"{len(extras) + 1} inverters with a battery each"
+    if len(limits) > len(pairs):
+        why[CONF_BAT_LIMIT_ENTITY] += (
+            f", {len(limits) - len(pairs)} inverter(s) without a battery left out"
+        )
+
+
 def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
     """Suggested battery settings: {key: entity_id}, the reasons and the signs."""
     cands = _candidates(hass)
@@ -467,6 +640,7 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         if res:
             found[key] = res[0].entity_id
             why[key] = res[1]
+    _multi(hass, cands, found, why)
     for key, (label, words, bad) in SOC_SETTINGS.items():
         if res := _soc_setting(cands, inv, words, bad):
             found[key] = res[0].entity_id

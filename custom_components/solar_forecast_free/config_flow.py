@@ -367,8 +367,9 @@ class SolarForecastFreeOptionsFlow(OptionsFlow):
         current = entry_settings(self.config_entry)
         if user_input is not None:
             data = {k: v for k, v in current.items() if k in OPTION_KEYS and k not in BATTERY_KEYS}
+            in_form = {str(k) for k in BATTERY_SCHEMA.schema}
             for key in BATTERY_KEYS:
-                value = user_input.get(key)
+                value = user_input.get(key) if key in in_form else current.get(key)
                 if value not in (None, "", []):
                     data[key] = value
             return self.async_create_entry(title="", data=data)

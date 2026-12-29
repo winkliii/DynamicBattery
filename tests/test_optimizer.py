@@ -657,3 +657,106 @@ async def test_phone_approval(hass: HomeAssistant, mock_api, calls) -> None:
     assert opt.enabled
     assert opt.only_today is None
     assert await opt.async_ask_approval(test=True) == 1
+
+
+async def test_three_inverters_share_the_charge(hass: HomeAssistant, mock_api, calls) -> None:
+    """Three inverters with a battery each: totals, and one global power split by need."""
+    lims = ["number.inv2_max_charge", "number.inv3_max_charge"]
+    for eid in lims:
+        hass.states.async_set(
+            eid, "5000", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+        )
+    hass.states.async_set(
+        LIMIT, "5000", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+    )
+    hass.states.async_set("sensor.soc", "20", {"unit_of_measurement": "%"})  # needs 8 kWh
+    hass.states.async_set("sensor.soc2", "60", {"unit_of_measurement": "%"})  # needs 4 kWh
+    hass.states.async_set("sensor.soc3", "100", {"unit_of_measurement": "%"})  # full
+    hass.states.async_set("sensor.bp2", "500", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.bp3", "-200", {"unit_of_measurement": "W"})
+    entry = await _setup(
+        hass,
+        capacity_kwh=10,
+        extra_batteries=[
+            {"limit": lims[0], "soc": "sensor.soc2", "power": "sensor.bp2", "capacity_kwh": 10},
+            {"limit": lims[1], "soc": "sensor.soc3", "power": "sensor.bp3", "invert": True},
+        ],
+    )
+    opt = entry.runtime_data.optimizer
+    assert opt.max_charge_w == 15000
+    assert opt.capacity_kwh == 30
+    assert opt.soc_now() == pytest.approx(60)
+    assert opt.battery_power_now() == pytest.approx(1000 + 500 + 200)
+    assert opt.limit_now_w() == 15000
+
+    written: dict[str, float] = {}
+
+    async def route(call: ServiceCall) -> None:
+        eid = call.data["entity_id"]
+        written[eid] = call.data["value"]
+        hass.states.async_set(eid, str(call.data["value"]), dict(hass.states.get(eid).attributes))
+
+    hass.services.async_register("number", "set_value", route)
+    await opt._set_limit(6000)  # noqa: SLF001
+    assert written == {LIMIT: 4000, lims[0]: 2000, lims[1]: 0}
+    assert opt.limit_now_w() == 6000
+    assert opt.last_set[1] == 6000
+    # one inverter offline: the others take its part, the error is shown
+    hass.states.async_set(lims[0], "unavailable")
+    written.clear()
+    await opt._set_limit(6000)  # noqa: SLF001
+    assert written == {LIMIT: 5000, lims[1]: 1000}
+    assert "unavailable" in opt.last_error
+    # back to full charge everywhere
+    hass.states.async_set(
+        lims[0], "0", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+    )
+    await opt._set_limit(opt.max_charge_w)  # noqa: SLF001
+    assert {e: hass.states.get(e).state for e in (LIMIT, *lims)} == dict.fromkeys(
+        (LIMIT, *lims), "5000"
+    )
+    batteries = opt.card_info()["batteries"]
+    assert [b["limit"] for b in batteries] == [LIMIT, *lims]
+
+
+async def test_house_only_with_three_batteries(hass: HomeAssistant, mock_api, calls) -> None:
+    """The house's discharge is shared by what each battery still holds, then restored."""
+    ds = ["number.d1", "number.d2", "number.d3"]
+    for eid in ds:
+        hass.states.async_set(
+            eid, "5000", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+        )
+    for eid in ("number.l2", "number.l3"):
+        hass.states.async_set(
+            eid, "5000", {"min": 0, "max": 5000, "step": 1, "unit_of_measurement": "W"}
+        )
+    hass.states.async_set("sensor.soc", "60", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.soc2", "60", {"unit_of_measurement": "%"})
+    hass.states.async_set("sensor.soc3", "10", {"unit_of_measurement": "%"})  # empty
+    entry = await _setup(
+        hass,
+        capacity_kwh=10,
+        discharge_limit_entity=ds[0],
+        house_meter_separate=True,
+        house_meter_entity="sensor.house",
+        extra_batteries=[
+            {"limit": "number.l2", "soc": "sensor.soc2", "discharge": ds[1]},
+            {"limit": "number.l3", "soc": "sensor.soc3", "discharge": ds[2]},
+        ],
+    )
+    opt = entry.runtime_data.optimizer
+
+    async def route(call: ServiceCall) -> None:
+        eid = call.data["entity_id"]
+        hass.states.async_set(eid, str(call.data["value"]), dict(hass.states.get(eid).attributes))
+
+    hass.services.async_register("number", "set_value", route)
+    hass.states.async_set("sensor.house", "1850", {"unit_of_measurement": "W"})
+    hass.states.async_set("sensor.car", "7200", {"unit_of_measurement": "W"})
+    await opt.async_set_house_only(True)
+    assert [hass.states.get(e).state for e in ds] == ["1000", "1000", "0"]
+    assert opt.discharge_normal == dict.fromkeys(ds, 5000)
+    hass.states.async_set("sensor.car", "0", {"unit_of_measurement": "W"})
+    await opt.async_house_tick()
+    assert [hass.states.get(e).state for e in ds] == ["5000"] * 3
+    assert not opt.house_only_active

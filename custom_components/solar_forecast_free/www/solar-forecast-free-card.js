@@ -95,6 +95,8 @@ const TXT = {
       battery_soc_entity: ["Starea de încărcare (SOC)", "Senzorul în % al bateriei."],
       battery_power_entity: ["Puterea bateriei", "Pozitivă la încărcare."],
       battery_power_invert: ["Inversează semnul puterii bateriei", "Bifează dacă senzorul e negativ la încărcare."],
+      extra_batteries: ["🔋 Alte invertoare cu baterie", "Bateria 1 = câmpurile de mai sus. Cu mai multe invertoare, fiecare cu bateria lui, adaugă-le aici (butonul „Detectează automat” le găsește). Optimizarea socotește pe totaluri și împarte puterea de încărcare după cât mai are fiecare baterie de umplut."],
+      xb: { n: "Bateria {n}", limit: "Limita de încărcare", soc: "Starea de încărcare (SOC)", power: "Puterea bateriei", invert: "Inversează semnul", cap: "Capacitate (kWh, gol = ca bateria 1)", discharge: "Limita de descărcare (opțional)", del: "✕ Scoate", add: "＋ Adaugă un invertor cu baterie", total: "Împreună: {n} baterii" },
       grid_export_entity: ["Puterea injectată în rețea", "Pozitivă când trimiți în rețea."],
       grid_export_invert: ["Inversează semnul rețelei", "Bifează dacă senzorul e negativ la injecție (ex. contor cu import pozitiv)."],
       car_meter_separate: ["Am smartmeter separat la stația de încărcare", "Bifează dacă puterea mașinii o măsoară un smartmeter pus separat pe stație. Nebifat: se folosește puterea dată de integrarea stației."],
@@ -210,6 +212,8 @@ const TXT = {
       battery_soc_entity: ["State of charge (SOC)", "Battery % sensor."],
       battery_power_entity: ["Battery power", "Positive while charging."],
       battery_power_invert: ["Invert battery power sign", "Tick if the sensor is negative while charging."],
+      extra_batteries: ["🔋 Other inverters with a battery", "Battery 1 = the fields above. With more inverters, each with its own battery, add them here (\"Detect automatically\" finds them). The optimisation works on the totals and shares the charging power by what each battery still needs to fill."],
+      xb: { n: "Battery {n}", limit: "Charge limit", soc: "State of charge (SOC)", power: "Battery power", invert: "Invert the sign", cap: "Capacity (kWh, empty = as battery 1)", discharge: "Discharge limit (optional)", del: "✕ Remove", add: "＋ Add an inverter with a battery", total: "Together: {n} batteries" },
       grid_export_entity: ["Grid export power", "Positive when sending to the grid."],
       grid_export_invert: ["Invert grid sign", "Tick if the sensor is negative while exporting."],
       car_meter_separate: ["I have a separate smart meter on the EV charger", "Tick if a smart meter installed on the charger measures the car's power. Unticked: the power from the charger's integration is used."],
@@ -242,6 +246,7 @@ const FIELDS = [
   ["ent", "battery_soc_entity", { entity: { domain: "sensor", device_class: "battery" } }],
   ["ent", "battery_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "battery_power_invert", { boolean: {} }],
+  ["ent", "extra_batteries", { custom: "batteries" }],
   ["ent", "grid_export_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["ent", "grid_export_invert", { boolean: {} }],
   ["ent", "car_meter_separate", { boolean: {} }],
@@ -326,7 +331,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:10;overflow:auto;padding:24px 12px}
 .dlg .in{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;max-width:640px;width:100%;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
-.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
+.xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
 .act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:var(--card-background-color,#fff);padding-top:10px}
 @media(max-width:520px){.gain{grid-template-columns:1fr}.stp b{min-width:76px}}`;
 
@@ -390,7 +395,8 @@ class SolarForecastFreeCard extends HTMLElement {
     this._binv = !!b.battery_power_invert;
     this._einv = !!b.export_invert;
     this._max = b.max_charge_w || 7500;
-    this._cap = +(e.settings?.capacity_kwh) || 20;
+    this._cap = +b.capacity_kwh || +(e.settings?.capacity_kwh) || 20;
+    this._bats = Array.isArray(b.batteries) ? b.batteries : [];
     this._E.full = ent.battery_full_at;
     const ss = b.soc_settings || {};
     this._E.sbk = ss.backup?.entity_id; this._E.smn = ss.min?.entity_id; this._E.smx = ss.max?.entity_id;
@@ -450,6 +456,26 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const u = String(s.attributes.unit_of_measurement || "W").toLowerCase();
     if (u === "kw") v *= 1000; else if (u === "mw") v *= 1e6;
     return inv ? -v : v;
+  }
+
+  _wOf(id, inv) {
+    const s = id ? this._hass.states[id] : undefined; if (!s) return NaN;
+    let v = parseFloat(s.state); if (isNaN(v)) return NaN;
+    const u = String(s.attributes.unit_of_measurement || "W").toLowerCase();
+    if (u === "kw") v *= 1000; else if (u === "mw") v *= 1e6;
+    return inv ? -v : v;
+  }
+  _multi() { return (this._bats || []).length > 1; }
+  _socAll() {
+    if (!this._multi()) return this._v("soc");
+    let a = 0, w = 0;
+    this._bats.forEach((b) => { const v = parseFloat(this._hass.states[b.soc]?.state); if (!isNaN(v)) { a += v * (+b.capacity_kwh || 1); w += +b.capacity_kwh || 1; } });
+    return w ? a / w : NaN;
+  }
+  _sumAll(key, inv) {
+    let a = 0, seen = false;
+    this._bats.forEach((b) => { const v = this._wOf(b[key], inv && b.invert); if (!isNaN(v)) { a += v; seen = true; } });
+    return seen ? a : NaN;
   }
 
   _more(k) {
@@ -541,11 +567,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("st").innerHTML = st;
     this._updRec(en);
 
-    const soc = this._v("soc");
+    const soc = this._socAll();
+    $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
     $("socb").style.width = Math.max(0, Math.min(100, z(soc))) + "%";
     $("socb").style.background = soc >= 60 ? C.bat : soc >= 30 ? C.pv : C.imp;
-    const bp = this._pw("bp", this._binv);
+    const bp = this._multi() ? this._sumAll("power", true) : this._pw("bp", this._binv);
     const hm = (d) => d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
     let socTxt = "";
     const top = this._E.smx ? this._v("smx") : 100;
@@ -568,7 +595,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("injb").style.width = Math.max(0, Math.min(100, (z(inj) / mx) * 100)) + "%";
     $("injb").style.background = z(inj) >= z(pinj) ? C.pv : C.grid;
     $("injm").style.left = Math.min(100, (z(pinj) / mx) * 100) + "%";
-    let lim = this._pw("lim");
+    let lim = this._multi() ? this._sumAll("limit", false) : this._pw("lim");
     $("lim").textContent = fmtW(lim);
     $("lims").textContent = isNaN(lim) ? "" : lim >= mx ? t.noLimit : t.limited;
     $("limb").style.width = Math.max(0, Math.min(100, (z(lim) / mx) * 100)) + "%";
@@ -811,6 +838,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         if (!Array.isArray(this._form[key])) this._form[key] = this._form[key] ? [String(this._form[key])] : [];
         if (!svc.length) { host.innerHTML = `<div class="m">${esc(t.f[key][0])}: ${esc(t.f.apNoPhones)}</div>`; return; }
       }
+      if (selector.custom === "batteries") { this._renderBatteries(host); return; }
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
@@ -856,6 +884,50 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     });
   }
 
+  _renderBatteries(host) {
+    const t = this._t, X = t.f.xb, haOk = this._haOk;
+    if (!Array.isArray(this._form.extra_batteries)) this._form.extra_batteries = [];
+    const list = this._form.extra_batteries;
+    const [label, help0] = t.f.extra_batteries;
+    const help = help0 + (this._why.extra_batteries ? ` 🔍 ${this._why.extra_batteries}` : "");
+    host.innerHTML = `<div class="chkbox"><b>${esc(label)}</b><div class="m" style="margin:4px 0 6px">${esc(help)}</div><div class="xbl"></div><button class="btn" type="button" data-xadd>${esc(X.add)}</button>${list.length ? ` <span class="m">${esc(X.total.replace("{n}", list.length + 1))}</span>` : ""}</div>`;
+    const box = host.querySelector(".xbl");
+    const SEL = {
+      limit: { entity: { domain: "number" } },
+      soc: { entity: { domain: "sensor", device_class: "battery" } },
+      power: { entity: { domain: "sensor", device_class: "power" } },
+      invert: { boolean: {} },
+      capacity_kwh: { number: { min: 0.5, max: 2000, step: 0.1, mode: "box", unit_of_measurement: "kWh" } },
+      discharge: { entity: { domain: "number" } },
+    };
+    const NAMES = { limit: X.limit, soc: X.soc, power: X.power, invert: X.invert, capacity_kwh: X.cap, discharge: X.discharge };
+    list.forEach((item, i) => {
+      const row = document.createElement("div");
+      row.className = "xb";
+      row.innerHTML = `<div class="xbh"><b>${esc(X.n.replace("{n}", i + 2))}</b><button class="btn" type="button">${esc(X.del)}</button></div>`;
+      row.querySelector("button").addEventListener("click", () => { list.splice(i, 1); this._renderBatteries(host); });
+      Object.keys(SEL).forEach((k) => {
+        const f = document.createElement("div");
+        f.className = "fld";
+        if (haOk) {
+          const el = document.createElement("ha-selector");
+          el.hass = this._hass; el.selector = SEL[k]; el.label = NAMES[k]; el.required = false;
+          el.value = item[k] === "" || item[k] === undefined ? undefined : item[k];
+          el.addEventListener("value-changed", (e) => { item[k] = e.detail.value ?? ""; });
+          f.appendChild(el);
+        } else {
+          const isBool = !!SEL[k].boolean, isNum = !!SEL[k].number;
+          f.innerHTML = `<label>${esc(NAMES[k])}</label> ${isBool ? `<input type="checkbox" ${item[k] ? "checked" : ""}>` : `<input type="${isNum ? "number" : "text"}" value="${esc(item[k] ?? "")}">`}`;
+          const inp = f.querySelector("input");
+          inp.addEventListener("change", () => { item[k] = isBool ? inp.checked : isNum ? (inp.value === "" ? "" : +inp.value) : inp.value.trim(); });
+        }
+        row.appendChild(f);
+      });
+      box.appendChild(row);
+    });
+    host.querySelector("[data-xadd]").addEventListener("click", () => { list.push({ limit: "", soc: "", power: "", invert: !!this._form.battery_power_invert, capacity_kwh: "", discharge: "" }); this._renderBatteries(host); });
+  }
+
   _closeSettings() { const d = this.shadowRoot.getElementById("dlg"); if (d) d.style.display = "none"; }
 
   async _saveSettings() {
@@ -863,6 +935,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     msgEl.textContent = t.saving;
     const settings = {};
     Object.entries(this._form || {}).forEach(([k, v]) => { if (v !== "" && v !== null && v !== undefined) settings[k] = v; });
+    if (Array.isArray(settings.extra_batteries)) settings.extra_batteries = settings.extra_batteries.filter((b) => b && b.limit).map((b) => Object.fromEntries(Object.entries(b).filter(([, v]) => v !== "" && v !== null && v !== undefined)));
     try {
       if (this._fcDirty && this._fc?.planes) {
         const f = this._fc, fs = {};

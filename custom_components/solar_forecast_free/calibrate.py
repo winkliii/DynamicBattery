@@ -107,8 +107,11 @@ async def async_check_signs(hass: HomeAssistant, optimizer: Any) -> dict[str, An
         raise CheckError("missing_sensors")
     if optimizer.checking:
         raise CheckError("already_running")
+    bats = optimizer.batteries()
+    charges = [b.limit for b in bats]
+    discharges = [b.discharge for b in bats if b.discharge]
     originals: dict[str, str] = {}
-    for entity_id in (charge, discharge, pv_limit):
+    for entity_id in (*charges, *discharges, pv_limit):
         state = hass.states.get(entity_id)
         if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
             raise CheckError(f"{entity_id} is unavailable")
@@ -118,13 +121,13 @@ async def async_check_signs(hass: HomeAssistant, optimizer: Any) -> dict[str, An
     result: dict[str, Any] = {}
     try:
         # 1: everything from the grid
-        await _set(hass, charge, 0)
-        await _set(hass, discharge, 0)
-        await _set(hass, pv_limit, 0)
+        for entity_id in (*charges, *discharges, pv_limit):
+            await _set(hass, entity_id, 0)
         await asyncio.sleep(SETTLE_S)
         step1 = await _samples(hass, cfg)
         # 2: the battery covers the house
-        await _set(hass, discharge, float(originals[discharge]))
+        for entity_id in discharges:
+            await _set(hass, entity_id, float(originals[entity_id]))
         await asyncio.sleep(SETTLE_S)
         step2 = await _samples(hass, cfg)
     finally:

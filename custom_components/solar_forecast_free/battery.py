@@ -390,3 +390,37 @@ def auto_threshold_kwh(
         else:
             lo = mid
     return round(total * hi, 1)
+
+
+def split_power(total_w: float, caps_w: list[float], weights: list[float]) -> list[float]:
+    """Share a power between batteries.
+
+    Each gets a part proportional to its weight (the energy it still needs), never
+    more than its own maximum; what does not fit goes to the others. If some power
+    is still left (the batteries that need nothing), it is shared by the maximums.
+    """
+    out = [0.0] * len(caps_w)
+    left = max(float(total_w), 0.0)
+    for use_weights in (True, False):
+        open_ = [i for i, c in enumerate(caps_w) if c > out[i] + 1e-9]
+        while left > 1e-6 and open_:
+            w = {i: (max(weights[i], 0.0) if use_weights else caps_w[i]) for i in open_}
+            total = sum(w.values())
+            if total <= 0:
+                break
+            full = []
+            given = 0.0
+            for i in open_:
+                share = left * w[i] / total
+                room = caps_w[i] - out[i]
+                if share >= room:
+                    share = room
+                    full.append(i)
+                out[i] += share
+                given += share
+            left -= given
+            if not full:
+                left = 0.0 if left < 1e-6 else left
+                break
+            open_ = [i for i in open_ if i not in full]
+    return out

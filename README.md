@@ -22,6 +22,13 @@ PV model runs locally inside Home Assistant.
   `estimate90`, `detailedForecast` every 30 minutes, `detailedHourly`), so
   automations written for Solcast keep working once you change the entity ids.
 * **Energy dashboard** solar forecast.
+* **More inverters, each with its battery**: e.g. three inverters with three
+  batteries, two with two, or two with only one battery — found automatically
+  (by device). The optimisation works on the totals (capacity, SOC weighted by
+  capacity, charging power) and shares one global charging power between the
+  batteries by what each still needs to fill; a full or offline battery gets
+  nothing and the others take its part. Energy managers in front of the
+  inverters (SmartGuard, EMMA, dongle) are left out.
 * **Approve from the phone**: when turning the optimisation on is recommended, the
   phones you tick (Home Assistant app) get a notification with **Turn on** /
   **Only today** (off at sunset) / **No**. It starts only if you approve.

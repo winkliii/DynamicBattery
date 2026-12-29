@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -30,6 +30,7 @@ from .battery import (
     next_morning_soc,
     recommend,
     simulate_day,
+    split_power,
     time_to_full_h,
 )
 from .const import (
@@ -49,6 +50,7 @@ from .const import (
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
+    CONF_EXTRA_BATTERIES,
     CONF_EXTRA_LOADS,
     CONF_FC_SOURCE,
     CONF_HOUSE_ENTITY,
@@ -114,6 +116,19 @@ def power_w(state: State | None, invert: bool = False) -> float | None:
     return -value if invert else value
 
 
+@dataclass(slots=True)
+class Battery:
+    """One battery (with its inverter) the optimisation controls."""
+
+    limit: str
+    soc: str | None
+    power: str | None
+    invert: bool
+    capacity_kwh: float
+    max_w: float | None  # set by hand; None = the entity's max
+    discharge: str | None
+
+
 class BatteryOptimizer:
     """Adjusts a `number` charge-limit entity from the forecast and live power."""
 
@@ -135,6 +150,7 @@ class BatteryOptimizer:
         self.auto_threshold = True
         self.house_only = False  # the battery covers only the house, not the car
         self.discharge_normal_w: float | None = None  # discharge limit before we lowered it
+        self.discharge_normal: dict[str, float] = {}  # the same, for each battery
         self.house_only_active = False
         self.calc_threshold_kwh: float | None = None  # recommended for today
         self.decision: BatteryDecision | None = None
@@ -154,16 +170,98 @@ class BatteryOptimizer:
         self._unsub: list[CALLBACK_TYPE] = []
 
     # ------------------------------------------------------------------ setup
-    @property
-    def max_charge_w(self) -> float:
-        """Maximum charge limit: the setting, else the entity's max."""
-        configured = self.cfg.get(CONF_MAX_CHARGE_W)
-        if configured:
-            return float(configured)
-        state = self.hass.states.get(self.limit_entity)
+    def batteries(self) -> list[Battery]:
+        """The first battery (the main settings) and the other inverters' batteries."""
+        c = self.cfg
+        cap = float(c.get(CONF_CAPACITY_KWH, DEFAULT_CAPACITY_KWH))
+        out = [
+            Battery(
+                limit=self.limit_entity,
+                soc=c.get(CONF_BAT_SOC_ENTITY) or None,
+                power=c.get(CONF_BAT_POWER_ENTITY) or None,
+                invert=bool(c.get(CONF_BAT_POWER_INVERT)),
+                capacity_kwh=cap,
+                max_w=float(c[CONF_MAX_CHARGE_W]) if c.get(CONF_MAX_CHARGE_W) else None,
+                discharge=c.get(CONF_DISCHARGE_LIMIT_ENTITY) or None,
+            )
+        ]
+        for item in c.get(CONF_EXTRA_BATTERIES) or []:
+            if not isinstance(item, dict) or not item.get("limit"):
+                continue
+            if item["limit"] in {b.limit for b in out}:
+                continue
+            try:
+                extra_cap = float(item.get("capacity_kwh") or cap)
+            except (TypeError, ValueError):
+                extra_cap = cap
+            try:
+                extra_max = float(item["max_w"]) if item.get("max_w") else None
+            except (TypeError, ValueError):
+                extra_max = None
+            out.append(
+                Battery(
+                    limit=str(item["limit"]),
+                    soc=item.get("soc") or None,
+                    power=item.get("power") or None,
+                    invert=bool(item.get("invert")),
+                    capacity_kwh=extra_cap,
+                    max_w=extra_max,
+                    discharge=item.get("discharge") or None,
+                )
+            )
+        return out
+
+    def _bat_max_w(self, bat: Battery, main: bool) -> float:
+        """Maximum charge of one battery: the setting, else its entity's max."""
+        if bat.max_w:
+            return bat.max_w
+        state = self.hass.states.get(bat.limit)
         if state is not None and state.attributes.get("max") is not None:
             return float(state.attributes["max"]) * self._limit_factor(state)
-        return 7500.0
+        return 7500.0 if main else 0.0
+
+    @property
+    def max_charge_w(self) -> float:
+        """Maximum charge limit: the sum of the batteries' maximums."""
+        return sum(self._bat_max_w(b, i == 0) for i, b in enumerate(self.batteries()))
+
+    @property
+    def capacity_kwh(self) -> float:
+        """Total capacity of the batteries."""
+        return sum(b.capacity_kwh for b in self.batteries())
+
+    def soc_now(self) -> float | None:
+        """State of charge of all batteries together (weighted by capacity)."""
+        st = self.hass.states.get
+        known = [
+            (v, b.capacity_kwh)
+            for b in self.batteries()
+            if (v := _float(st(b.soc or ""))) is not None
+        ]
+        total = sum(cap for _, cap in known)
+        if not known or total <= 0:
+            return None
+        return sum(v * cap for v, cap in known) / total
+
+    def battery_power_now(self) -> float | None:
+        """Charging (+) / discharging (-) power of all batteries together."""
+        st = self.hass.states.get
+        values = [
+            v
+            for b in self.batteries()
+            if b.power and (v := power_w(st(b.power), b.invert)) is not None
+        ]
+        return sum(values) if values else None
+
+    def limit_now_w(self) -> float | None:
+        """The charge limits set now, added together."""
+        total, seen = 0.0, False
+        for b in self.batteries():
+            state = self.hass.states.get(b.limit)
+            if (value := _float(state)) is not None and state is not None:
+                total += value * self._limit_factor(state)
+                seen = True
+        return total if seen else None
 
     @property
     def params(self) -> BatteryParams:
@@ -171,7 +269,7 @@ class BatteryOptimizer:
         c = self.cfg
         return BatteryParams(
             max_charge_w=self.max_charge_w,
-            capacity_kwh=float(c.get(CONF_CAPACITY_KWH, DEFAULT_CAPACITY_KWH)),
+            capacity_kwh=self.capacity_kwh,
             house_kw=float(c.get(CONF_HOUSE_KW, DEFAULT_HOUSE_KW)),
             safety_factor=float(c.get(CONF_SAFETY_FACTOR, DEFAULT_SAFETY_FACTOR)),
             reserve_hours=float(c.get(CONF_RESERVE_HOURS, DEFAULT_RESERVE_HOURS)),
@@ -236,6 +334,7 @@ class BatteryOptimizer:
         self.auto_threshold = bool(saved.get("auto_threshold", True))
         self.house_only = bool(saved.get("house_only", False))
         self.discharge_normal_w = saved.get("discharge_normal_w")
+        self.discharge_normal = dict(saved.get("discharge_normal") or {})
         self._asked_day = saved.get("asked_day", "")
         self.only_today = saved.get("only_today") or None
         self._unsub.append(
@@ -282,6 +381,7 @@ class BatteryOptimizer:
                 "auto_threshold": self.auto_threshold,
                 "house_only": self.house_only,
                 "discharge_normal_w": self.discharge_normal_w,
+                "discharge_normal": self.discharge_normal,
                 "asked_day": self._asked_day,
                 "only_today": self.only_today,
             }
@@ -365,23 +465,35 @@ class BatteryOptimizer:
         )
         return True
 
+    def _discharge_entities(self) -> list[Battery]:
+        return [b for b in self.batteries() if b.discharge]
+
     def _discharge_now_w(self) -> float | None:
-        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
-        state = self.hass.states.get(entity_id) if entity_id else None
-        if state is None:
-            return None
-        try:
-            return float(state.state) * self._limit_factor(state)
-        except ValueError:
-            return None
+        total, seen = 0.0, False
+        for b in self._discharge_entities():
+            state = self.hass.states.get(b.discharge or "")
+            if (value := _float(state)) is not None and state is not None:
+                total += value * self._limit_factor(state)
+                seen = True
+        return total if seen else None
 
     async def _house_restore(self) -> None:
-        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
-        if self.discharge_normal_w is None or not entity_id:
+        bats = self._discharge_entities()
+        if self.discharge_normal_w is None or not bats:
             self.house_only_active = False
             return
-        if await self._write_w(entity_id, self.discharge_normal_w):
+        normal = self.discharge_normal or {}
+        done = True
+        for b in bats:
+            value = normal.get(b.discharge or "")
+            if value is None and len(bats) == 1:
+                value = self.discharge_normal_w
+            if value is None:
+                continue
+            done = await self._write_w(b.discharge or "", value) and done
+        if done:
             self.discharge_normal_w = None
+            self.discharge_normal = {}
             self.house_only_active = False
             await self._save()
 
@@ -389,25 +501,44 @@ class BatteryOptimizer:
         """While the car charges, let the battery discharge only what the house uses."""
         if self.checking:
             return
-        entity_id = self.cfg.get(CONF_DISCHARGE_LIMIT_ENTITY)
+        bats = self._discharge_entities()
         threshold = float(self.cfg.get(CONF_CAR_THRESHOLD_W, DEFAULT_CAR_THRESHOLD_W))
         house = self.house_w()
-        if not self.house_only or not entity_id or self.car_w() <= threshold or house is None:
+        if not self.house_only or not bats or self.car_w() <= threshold or house is None:
             await self._house_restore()
             self._notify()
             return
         current = self._discharge_now_w()
         if current is None:
             return
+        st = self.hass.states.get
         if self.discharge_normal_w is None:
             self.discharge_normal_w = current
+            self.discharge_normal = {}
+            for b in bats:
+                state = st(b.discharge or "")
+                if (value := _float(state)) is not None and state is not None:
+                    self.discharge_normal[b.discharge or ""] = value * self._limit_factor(state)
             await self._save()
         target = min(
             self.discharge_normal_w,
             -(-(house + HOUSE_MARGIN_W) // HOUSE_STEP_W) * HOUSE_STEP_W,
         )
         if abs(target - current) >= HOUSE_STEP_W or (target == 0) != (current == 0):
-            await self._write_w(entity_id, target)
+            if len(bats) == 1:
+                await self._write_w(bats[0].discharge or "", target)
+            else:
+                normal = self.discharge_normal or {}
+                bottom = self.params.min_soc
+                caps, have = [], []
+                for b in bats:
+                    caps.append(normal.get(b.discharge or "", 0.0))
+                    soc = _float(st(b.soc or ""))
+                    left = 0.5 if soc is None else max(soc - bottom, 0.0) / 100
+                    have.append(left * b.capacity_kwh)
+                for b, watts in zip(bats, split_power(target, caps, have), strict=True):
+                    step = round(watts / HOUSE_STEP_W) * HOUSE_STEP_W
+                    await self._write_w(b.discharge or "", step)
         self.house_only_active = True
         self._notify()
 
@@ -459,10 +590,7 @@ class BatteryOptimizer:
         """Collect the current values."""
         st = self.hass.states.get
         c = self.cfg
-        limit_state = st(self.limit_entity)
-        current = None
-        if (value := _float(limit_state)) is not None and limit_state is not None:
-            current = value * self._limit_factor(limit_state)
+        current = self.limit_now_w()
         today, remaining = self._forecast()
         now = dt_util.utcnow()
         sunset = get_astral_event_next(self.hass, "sunset", now)
@@ -471,10 +599,8 @@ class BatteryOptimizer:
             sun_up=is_up(self.hass, now),
             restore_event=restore,
             current_limit_w=current,
-            soc=_float(st(c.get(CONF_BAT_SOC_ENTITY) or "")),
-            battery_power_w=power_w(
-                st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT))
-            ),
+            soc=self.soc_now(),
+            battery_power_w=self.battery_power_now(),
             export_w=power_w(st(c.get(CONF_EXPORT_ENTITY) or ""), bool(c.get(CONF_EXPORT_INVERT))),
             car_w=self._car_and_extra_w(),
             forecast_today_kwh=today,
@@ -484,10 +610,8 @@ class BatteryOptimizer:
 
     def live_charge(self) -> dict[str, Any]:
         """Charging power now and the time until 100 % at that power."""
-        st = self.hass.states.get
-        c = self.cfg
-        soc = _float(st(c.get(CONF_BAT_SOC_ENTITY) or ""))
-        power = power_w(st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT)))
+        soc = self.soc_now()
+        power = self.battery_power_now()
         charge = max(power, 0.0) if power is not None else None
         par = self.params
         hours = time_to_full_h(soc, charge, par.capacity_kwh, par.max_soc)
@@ -602,7 +726,7 @@ class BatteryOptimizer:
         factor = data.factor or 1.0
         now = dt_util.utcnow()
         today = dt_util.now().date()
-        soc = _float(self.hass.states.get(self.cfg.get(CONF_BAT_SOC_ENTITY) or ""))
+        soc = self.soc_now()
         start_soc = DEFAULT_START_SOC if soc is None else soc
         results: list[SimResult | None] = []
         today_full: str | None = None
@@ -828,36 +952,42 @@ class BatteryOptimizer:
             )
         persistent_notification.async_create(self.hass, msg, title=title, notification_id=nid)
 
+    def _charge_shares(self, target_w: float) -> list[tuple[Battery, float]]:
+        """The charge limit of each battery for a total, by what each still needs."""
+        bats = self.batteries()
+        st = self.hass.states.get
+        ok = [
+            b
+            for b in bats
+            if (state := st(b.limit)) is not None
+            and state.state not in (STATE_UNKNOWN, STATE_UNAVAILABLE)
+        ]
+        if len(bats) == 1:
+            return [(b, target_w) for b in ok]
+        top = self.params.max_soc
+        caps, need = [], []
+        for b in ok:
+            caps.append(self._bat_max_w(b, b is bats[0]))
+            soc = _float(st(b.soc or ""))
+            missing = 0.5 if soc is None else max(top - soc, 0.0) / 100
+            need.append(missing * b.capacity_kwh)
+        return list(zip(ok, split_power(target_w, caps, need), strict=True))
+
     async def _set_limit(self, target_w: float) -> None:
-        state = self.hass.states.get(self.limit_entity)
-        if state is None or state.state in (STATE_UNKNOWN, STATE_UNAVAILABLE):
-            self.last_error = f"{self.limit_entity} is unavailable"
+        bats = self.batteries()
+        shares = self._charge_shares(target_w)
+        missing = [b.limit for b in bats if b.limit not in {x.limit for x, _ in shares}]
+        errors = [f"{e} is unavailable" for e in missing]
+        for bat, watts in shares:
+            try:
+                await self._write_w(bat.limit, watts)
+            except Exception as err:  # noqa: BLE001
+                errors.append(f"Could not set {bat.limit}: {err}")
+                _LOGGER.warning(errors[-1])
+        if not shares:
+            self.last_error = "; ".join(errors)
             return
-        factor = self._limit_factor(state)
-        value = target_w / factor
-        lo = state.attributes.get("min")
-        hi = state.attributes.get("max")
-        if lo is not None:
-            value = max(value, float(lo))
-        if hi is not None:
-            value = min(value, float(hi))
-        step = float(state.attributes.get("step") or 0)
-        if step > 0:
-            value = round(round(value / step) * step, 6)
-        if float(value).is_integer():
-            value = int(value)
-        try:
-            await self.hass.services.async_call(
-                "number",
-                "set_value",
-                {"entity_id": self.limit_entity, "value": value},
-                blocking=True,
-            )
-        except Exception as err:  # noqa: BLE001
-            self.last_error = f"Could not set {self.limit_entity}: {err}"
-            _LOGGER.warning(self.last_error)
-            return
-        self.last_error = None
+        self.last_error = "; ".join(errors) or None
         self.last_set = (dt_util.utcnow(), target_w)
 
     # ------------------------------------------------------------------- gain
@@ -877,7 +1007,7 @@ class BatteryOptimizer:
             self.enabled,
             power_w(st(c.get(CONF_PV_POWER_ENTITY) or "")),
             power_w(st(c.get(CONF_LOAD_ENTITY) or "")),
-            power_w(st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT))),
+            self.battery_power_now(),
             float(inverter) * 1000 if inverter else None,
             float(export_limit) * 1000 if export_limit is not None and export_limit != "" else None,
         )
@@ -900,9 +1030,7 @@ class BatteryOptimizer:
         st = self.hass.states.get
         c = self.cfg
         export = power_w(st(c.get(CONF_EXPORT_ENTITY) or ""), bool(c.get(CONF_EXPORT_INVERT)))
-        battery = power_w(
-            st(c.get(CONF_BAT_POWER_ENTITY) or ""), bool(c.get(CONF_BAT_POWER_INVERT))
-        )
+        battery = self.battery_power_now()
         if export is None or battery is None:
             return None
         pv = power_w(st(c.get(CONF_PV_POWER_ENTITY) or "")) if c.get(CONF_PV_POWER_ENTITY) else None
@@ -992,6 +1120,7 @@ class BatteryOptimizer:
                 "auto_threshold": self.auto_threshold,
                 "house_only": self.house_only,
                 "discharge_normal_w": self.discharge_normal_w,
+                "discharge_normal": self.discharge_normal,
             },
             60,
         )
@@ -1024,6 +1153,17 @@ class BatteryOptimizer:
             "price_entity": c.get(CONF_PRICE_ENTITY),
             "price": self.price(),
             "max_charge_w": self.max_charge_w,
+            "capacity_kwh": self.capacity_kwh,
+            "batteries": [
+                {
+                    "limit": b.limit,
+                    "soc": b.soc,
+                    "power": b.power,
+                    "invert": b.invert,
+                    "capacity_kwh": b.capacity_kwh,
+                }
+                for b in self.batteries()
+            ],
             "only_today": bool(self.enabled and self.only_today),
             "approve_phones": len(self.approve_services()),
             "enabled": self.enabled,

@@ -265,3 +265,22 @@ def test_end_of_charge_and_floor() -> None:
     day = _day(11)
     r = simulate_day(day, par, 8.8, 7.2, 30, 20.9, _total(day))
     assert r.soc_end_normal == pytest.approx(90)
+
+
+def test_split_power_by_need_and_maximum() -> None:
+    from custom_components.solar_forecast_free.battery import split_power
+
+    # three batteries of 5 kW: what each still needs decides the share
+    out = split_power(6000, [5000, 5000, 5000], [10, 5, 5])
+    assert [round(x) for x in out] == [3000, 1500, 1500]
+    # one would get more than its maximum: the rest goes to the others
+    out = split_power(9000, [5000, 5000, 5000], [30, 1, 1])
+    assert round(out[0]) == 5000 and round(sum(out)) == 9000
+    # a full battery gets nothing while the others can take it all
+    assert [round(x) for x in split_power(4000, [5000, 5000], [0, 8])] == [0, 4000]
+    # the full charge (restore) reaches every battery, the full one too
+    assert [round(x) for x in split_power(10000, [5000, 5000], [0, 8])] == [5000, 5000]
+    # nothing needed anywhere: by the maximums
+    assert [round(x) for x in split_power(3000, [2000, 4000], [0, 0])] == [1000, 2000]
+    assert split_power(0, [5000], [3]) == [0.0]
+    assert round(sum(split_power(99999, [5000, 2500], [1, 1]))) == 7500
