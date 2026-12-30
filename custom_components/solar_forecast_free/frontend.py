@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.17.0"
+VERSION = "0.17.1"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -167,6 +167,7 @@ def ws_info(
                     **_forecast_settings(entry, settings),
                     "sources": _sources(hass, entry),
                     "orient": _orient_public(coord),
+                    "inverter_auto": getattr(coord, "inverter_auto", None),
                 },
                 "strings": _strings(hass, coord),
             }

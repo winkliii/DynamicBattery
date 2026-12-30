@@ -41,6 +41,9 @@ Home Assistant.
   panourile par clar orientate altfel decât în prognoză, te anunță (notificare + o căsuță în
   pagină), iar „Aplică în prognoză” actualizează câmpurile. Și din ⚙ Setări → ☀ Prognoză →
   „Calculează acum”.
+* **Puterea invertorului citită automat**: când „Puterea invertorului” e goală, o citește din
+  invertoare (senzorii de putere nominală, adunați, altfel din model, de ex. SUN2000-10KTL →
+  10 kW) și o folosește la tăierea prognozei și la optimizarea bateriei.
 * **Stringuri PV**: senzorii de tensiune / curent pe stringuri lăsați dezactivați de integrarea
   invertorului sunt activați (primești o notificare cu lista). Apeși Producție solară și vezi
   pentru fiecare string puterea, partea din total, estimarea de acum și orientarea ghicită.

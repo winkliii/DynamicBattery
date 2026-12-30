@@ -737,10 +737,17 @@ class BatteryOptimizer:
     def _out_limit_kw(self) -> float | None:
         values = [
             float(v)
-            for v in (self.cfg.get(CONF_INVERTER_KW), self.cfg.get(CONF_MAX_AC_KW))
+            for v in (self._inverter_kw(), self.cfg.get(CONF_MAX_AC_KW))
             if v not in (None, "", 0)
         ]
         return min(values) if values else None
+
+    def _inverter_kw(self) -> float | None:
+        """Typed in, else read from the inverters (by the forecast coordinator)."""
+        if self.cfg.get(CONF_INVERTER_KW) not in (None, "", 0):
+            return float(self.cfg[CONF_INVERTER_KW])
+        get = getattr(self.coordinator, "inverter_kw", None)
+        return get() if callable(get) else None
 
     def _day_periods(self, date: Any) -> list[SimPeriod] | None:
         """The whole day's forecast (from midnight), None if not covered."""
@@ -1063,7 +1070,7 @@ class BatteryOptimizer:
     def _current_gain_w(self) -> float:
         st = self.hass.states.get
         c = self.cfg
-        inverter = c.get(CONF_INVERTER_KW)
+        inverter = self._inverter_kw()
         export_limit = c.get(CONF_EXPORT_LIMIT_KW)
         return gain_power_w(
             self.enabled,

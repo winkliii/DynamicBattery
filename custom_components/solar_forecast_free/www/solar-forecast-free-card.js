@@ -28,6 +28,7 @@ const TXT = {
     hs: { title: "Consum casă", total: (w) => `total cu mașina ${w}`, fromPv: (p) => `${p}% acoperit de panouri`, noCar: "fără mașină" },
     or: { title: "🧭 Orientarea din producție", found: (n) => `Din producția a ${n} zile senine, panourile par orientate altfel decât în prognoză:`, apply: "Aplică în prognoză", dismiss: "Ignoră", run: "Calculează acum", running: "Calculez (câteva secunde)…", applied: "Aplicat — prognoza se reface.", none: "Încă nu am calculat. Am nevoie de cel puțin 3 zile senine din ultimele 2 săptămâni (o fac singur în fiecare seară).", few: (n) => `Doar ${n} zile senine din ultimele 2 săptămâni; am nevoie de cel puțin 3.`, good: (n) => `Orientarea din prognoză se potrivește cu producția (${n} zile senine).`, small: (n) => `Diferență mică față de prognoză (${n} zile senine) — nu merită schimbat.`, help: "Compar forma producției din zilele senine cu cea calculată pentru multe orientări; sar orele în care invertorul e la limită.", better: (p) => `potrivire cu ${p}% mai bună`, err: "Nu am putut calcula: ", noSensor: "Lipsește senzorul de producție (puterea PV sau senzorul de calibrare)." },
     st: { title: "Stringuri", power: "Putere", share: "Parte", est: "Estimat acum", orient: "Orientare", none: "Senzorii de tensiune / curent pe stringuri nu sunt activi.", hint: "Puterea = tensiune × curent. Estimarea împarte prognoza de acum după cât a produs fiecare string în zilele senine." },
+    invAuto: (kw, src) => `Gol = citită automat: ${kw} kW (${src}).`, invModel: "din modelul invertorului", invSensor: "din senzorul invertorului",
     srcActive: "folosită", srcTitle: "Surse de prognoză",
     bl: { title: (n) => `Bateriile (${n})`, n: (i) => `Baterie ${i}`, soc: "Încărcare", power: "Putere", left: "Timp rămas", toFull: (d, h) => `${d} până la plin (~${h})`, toEmpty: (d, h) => `${d} până la descărcare (~${h})`, idle: "în repaus — nu se schimbă", full: "plină", empty: "descărcată", reserve: (p) => `la rezervă (${p}%) — nu se mai descarcă`, cap: "Capacitate", limit: "Limită încărcare", total: "Toate bateriile", more: (n) => `${n} baterii ›`, close: "Închide", hint: "Arăt doar ce dă sistemul tău: o valoare lipsă înseamnă că invertorul n-o trimite.", noCap: "fără capacitate setată — nu pot socoti timpul", noPow: "fără senzor de putere" },
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
@@ -160,6 +161,7 @@ const TXT = {
     hs: { title: "House consumption", total: (w) => `total with the car ${w}`, fromPv: (p) => `${p}% covered by the panels`, noCar: "without the car" },
     or: { title: "🧭 Orientation from production", found: (n) => `From the production of ${n} clear days, the panels seem to face another way than in the forecast:`, apply: "Apply to the forecast", dismiss: "Dismiss", run: "Calculate now", running: "Calculating (a few seconds)…", applied: "Applied — the forecast is rebuilt.", none: "Not calculated yet. I need at least 3 clear days in the last 2 weeks (I do it on my own every evening).", few: (n) => `Only ${n} clear days in the last 2 weeks; I need at least 3.`, good: (n) => `The forecast's orientation matches the production (${n} clear days).`, small: (n) => `Small difference from the forecast (${n} clear days) — not worth changing.`, help: "The shape of the production on clear days is compared with the one calculated for many orientations; hours at the inverter limit are skipped.", better: (p) => `${p}% better fit`, err: "Could not calculate: ", noSensor: "No production sensor (PV power or calibration sensor)." },
     st: { title: "Strings", power: "Power", share: "Share", est: "Expected now", orient: "Orientation", none: "The string voltage / current sensors are not enabled.", hint: "Power = voltage × current. The estimate splits the forecast of now by what each string produced on the clear days." },
+    invAuto: (kw, src) => `Empty = read automatically: ${kw} kW (${src}).`, invModel: "from the inverter model", invSensor: "from the inverter sensor",
     srcActive: "in use", srcTitle: "Forecast sources",
     bl: { title: (n) => `Batteries (${n})`, n: (i) => `Battery ${i}`, soc: "Charge", power: "Power", left: "Time left", toFull: (d, h) => `${d} until full (~${h})`, toEmpty: (d, h) => `${d} until empty (~${h})`, idle: "idle — not changing", full: "full", empty: "empty", reserve: (p) => `at the reserve (${p}%) — no more discharging`, cap: "Capacity", limit: "Charge limit", total: "All batteries", more: (n) => `${n} batteries ›`, close: "Close", hint: "Only what your system provides is shown: a missing value means the inverter does not report it.", noCap: "no capacity set — cannot work out the time", noPow: "no power sensor" },
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
@@ -439,7 +441,7 @@ class SolarForecastFreeCard extends HTMLElement {
     this._bats = Array.isArray(b.batteries) ? b.batteries : [];
     this._invs = (Array.isArray(b.inverters) ? b.inverters : []).filter((i) => i && i.pv);
     this._strs = Array.isArray(e.strings) ? e.strings : [];
-    this._invKw = +(e.forecast?.inverter_kw) || 0;
+    this._invKw = +(e.forecast?.inverter_kw) || +(e.forecast?.inverter_auto?.kw) || 0;
     this._E.full = ent.battery_full_at;
     const ss = b.soc_settings || {};
     this._E.sbk = ss.backup?.entity_id; this._E.smn = ss.min?.entity_id; this._E.smx = ss.max?.entity_id;
@@ -806,7 +808,9 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     };
     Object.entries(SEL).forEach(([k, selector]) => {
       const host = pane.querySelector(`[data-fc="${k}"]`);
-      const [label, help] = k === "location" ? ["", ""] : T[k];
+      let [label, help] = k === "location" ? ["", ""] : T[k];
+      const ia = this._entry?.forecast?.inverter_auto;
+      if (k === "inverter_kw" && ia && ia.kw) help += " " + this._t.invAuto(fmtN(ia.kw, 1), ia.source === "model" ? this._t.invModel : this._t.invSensor);
       const val = k === "location" ? { latitude: f.latitude, longitude: f.longitude } : f[k];
       const set = (v) => {
         if (k === "location") { if (v) { f.latitude = v.latitude; f.longitude = v.longitude; } }

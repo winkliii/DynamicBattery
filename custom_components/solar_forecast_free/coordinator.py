@@ -123,6 +123,11 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             if v not in (None, "", 0)
         ]
         self.limit: float | None = min(limits) if limits else None
+        self._inv_kw_set = cfg.get(CONF_INVERTER_KW) not in (None, "", 0)
+        self._max_ac = (
+            float(cfg[CONF_MAX_AC_KW]) if cfg.get(CONF_MAX_AC_KW) not in (None, "", 0) else None
+        )
+        self.inverter_auto: dict[str, Any] | None = None
         self.models: list[str] = list(cfg.get(CONF_ENSEMBLE_MODELS, DEFAULT_ENSEMBLE_MODELS))
         self.days: int = int(cfg.get(CONF_FORECAST_DAYS, DEFAULT_FORECAST_DAYS))
         self.api_interval = timedelta(
@@ -213,6 +218,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         if not det:
             raise UpdateFailed(self.last_error or "No forecast data yet")
 
+        self._read_inverter_kw()
         raw = deterministic_raw(det, self.planes, self.params, self.latitude, self.longitude)
         await self._calibrate(now)
         self._maybe_orient(now)
@@ -391,6 +397,23 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             else 1.0
         )
         _LOGGER.debug("Calibration %s: ratio %s, factor %s", day, ratio, calib["factor"])
+
+    def _read_inverter_kw(self) -> None:
+        """Without an inverter power typed in, read it from the inverters."""
+        if self._inv_kw_set:
+            return
+        from .inverter_power import read_inverter_kw  # noqa: PLC0415
+
+        self.inverter_auto = read_inverter_kw(self.hass)
+        limits = [v for v in ((self.inverter_auto or {}).get("kw"), self._max_ac) if v]
+        self.limit = min(limits) if limits else None
+
+    def inverter_kw(self) -> float | None:
+        """The inverter power in use: typed in, else read from the inverters."""
+        cfg = entry_settings(self.config_entry)
+        if cfg.get(CONF_INVERTER_KW) not in (None, "", 0):
+            return float(cfg[CONF_INVERTER_KW])
+        return (self.inverter_auto or {}).get("kw")
 
     # -------------------------------------------------------------- orientation
     def orient_sensors(self) -> list[str]:

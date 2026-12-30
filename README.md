@@ -40,6 +40,9 @@ PV model runs locally inside Home Assistant.
   orientations. When the panels clearly face another way than in the forecast, it says so
   (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
   in ⚙ Settings → ☀ Forecast → "Calculate now".
+* **Inverter power read automatically**: when "Inverter power" is left empty, it is read
+  from the inverters (their rated power sensors, added up, else the model name, e.g.
+  SUN2000-10KTL → 10 kW) and used to cut the forecast and in the battery optimisation.
 * **PV strings**: the string voltage / current sensors the inverter integration leaves
   disabled are turned on (you get a notification with the list). Tap Solar production to
   see each string's power, share, expected power now and guessed orientation.
