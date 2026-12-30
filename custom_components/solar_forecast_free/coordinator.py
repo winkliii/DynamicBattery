@@ -62,6 +62,9 @@ from .solar import Plane, SystemParams
 _LOGGER = logging.getLogger(__name__)
 
 TICK = timedelta(minutes=5)
+# A second, independent weather model shown next to the main forecast (display only).
+SECOND_MODEL = "ecmwf_ifs025"
+SECOND_MODEL_NAME = "Open-Meteo ECMWF"
 
 type SolarForecastConfigEntry = ConfigEntry[SolarForecastCoordinator]
 
@@ -254,7 +257,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             or ens_at is None
             or now - ens_at >= ENSEMBLE_INTERVAL
         )
-        if not det_due and not ens_due:
+        det2_at = self._ts("det2_at")
+        second_due = det_due or det2_at is None or now - det2_at >= self.api_interval
+        if not det_due and not ens_due and not second_due:
             return
 
         self.last_api_call = now
@@ -266,12 +271,38 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
                 self._cache["det_loc"] = [self.latitude, self.longitude, self.days]
             if ens_due:
                 await self._fetch_ensemble(now)
+            if second_due:
+                await self._fetch_second(now)
             self.last_error = None
         except OpenMeteoRateLimited as err:
             self._cache["backoff_until"] = (now + err.retry_after).isoformat()
             self._handle_failure(now, str(err))
         except OpenMeteoError as err:
             self._handle_failure(now, str(err))
+
+    async def _fetch_second(self, now: datetime) -> None:
+        """The second weather model; a failure only hides it, the main forecast goes on."""
+        try:
+            det2 = await self.client.forecast(2, SECOND_MODEL)
+        except OpenMeteoRateLimited:
+            raise
+        except OpenMeteoError as err:
+            _LOGGER.debug("Second model %s not available: %s", SECOND_MODEL, err)
+            return
+        self._cache["det2"] = {"minutely_15": det2["minutely_15"]}
+        self._cache["det2_at"] = now.isoformat()
+
+    def second_energy(self, start: datetime, end: datetime) -> float | None:
+        """Energy (kWh) the second weather model expects between start and end."""
+        det2 = self._cache.get("det2")
+        if not det2 or not self.planes:
+            return None
+        try:
+            raw = deterministic_raw(det2, self.planes, self.params, self.latitude, self.longitude)
+            fc = build_forecast(raw, {}, self.factor, self.limit, self.total_kwp)
+            return fc.energy(start, end)
+        except Exception:  # noqa: BLE001 - display only
+            return None
 
     async def _fetch_ensemble(self, now: datetime) -> None:
         answers: list[dict[str, Any]] = []

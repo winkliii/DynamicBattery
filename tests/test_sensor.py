@@ -94,21 +94,22 @@ async def test_one_call_per_endpoint_and_cache(
     hass: HomeAssistant, mock_api, freezer: FrozenDateTimeFactory
 ) -> None:
     entry = await _setup(hass)
-    # one forecast call + one per ensemble model
-    assert mock_api.call_count == 3
+    # one forecast call + the second weather model + one per ensemble model
+    assert mock_api.call_count == 4
     freezer.tick(timedelta(minutes=5))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert mock_api.call_count == 3  # interval not reached yet
+    assert mock_api.call_count == 4  # interval not reached yet
 
     freezer.tick(timedelta(minutes=30))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert mock_api.call_count == 4  # only the deterministic forecast
+    assert mock_api.call_count == 6  # the deterministic forecast + the second model
+    assert entry.runtime_data.second_energy(NOW, NOW + timedelta(days=1)) is not None
 
     # Service: still respects the minimum interval
     await hass.services.async_call(DOMAIN, "update_forecast", blocking=True)
-    assert mock_api.call_count == 4
+    assert mock_api.call_count == 6
     assert entry.state is ConfigEntryState.LOADED
 
 

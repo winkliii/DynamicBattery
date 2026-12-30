@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.15.0"
+VERSION = "0.16.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -372,9 +372,11 @@ async def ws_check_signs(
 def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
     """The built-in forecast plus the forecast integrations found in Home Assistant."""
     from . import forecast_sources  # noqa: PLC0415
+    from .coordinator import SECOND_MODEL_NAME  # noqa: PLC0415
 
-    data = getattr(getattr(entry, "runtime_data", None), "data", None)
-    today = None
+    coord = getattr(entry, "runtime_data", None)
+    data = getattr(coord, "data", None)
+    today = second = None
     try:
         from datetime import timedelta  # noqa: PLC0415
 
@@ -385,6 +387,9 @@ def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
         end = dt_util.as_utc(dt_util.start_of_local_day(day + timedelta(days=1)))
         if data is not None:
             today = round(data.energy(start, end), 2)
+        if coord is not None and hasattr(coord, "second_energy"):
+            v = coord.second_energy(start, end)
+            second = round(v, 2) if v is not None else None
     except Exception:  # noqa: BLE001 - only for display
         today = None
     return [
@@ -394,6 +399,19 @@ def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:
             "today_kwh": today,
             "p10": True,
         },
+        *(
+            [
+                {
+                    "key": "second_model",
+                    "name": SECOND_MODEL_NAME,
+                    "today_kwh": second,
+                    "p10": False,
+                    "info": True,
+                }
+            ]
+            if second is not None
+            else []
+        ),
         *forecast_sources.available(hass),
     ]
 

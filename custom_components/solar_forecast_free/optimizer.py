@@ -1248,6 +1248,13 @@ class BatteryOptimizer:
             "house_only": self.house_only,
             "house_only_active": self.house_only_active,
             "house_w": self.house_w(),
+            "house_entity": (
+                c.get(CONF_HOUSE_ENTITY)
+                if c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY)
+                else c.get(CONF_LOAD_ENTITY)
+            ),
+            "house_minus_car": not (c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY)),
+            "load_entity": c.get(CONF_LOAD_ENTITY),
             "discharge_limit_w": self._discharge_now_w(),
             "can_house_only": bool(c.get(CONF_DISCHARGE_LIMIT_ENTITY) and self.car_entity()),
             "can_check": bool(

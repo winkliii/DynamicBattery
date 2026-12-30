@@ -29,8 +29,12 @@ PV model runs locally inside Home Assistant.
 * **Solar production**: a row above the battery with the power of all inverters added up,
   today's yield and the forecast now; with more inverters, tap it to see each one
   (power, yield today, share of the total). The inverters are detected automatically.
-* **Forecast sources side by side**: when more forecasts are available (Open-Meteo,
-  Solcast, Forecast.Solar), today's value of each is listed and the one in use is marked.
+* **House consumption** next to Solar production: the house power (without the car when
+  it is measured apart) and how much of it the panels cover right now.
+* **Forecast sources side by side**: today's value of each forecast is listed under the
+  forecast bar and the one in use is marked. Besides the main forecast, a second weather
+  model (Open-Meteo ECMWF) is always shown for comparison, plus Solcast / Forecast.Solar
+  if you have them.
 * **Each battery on its own**: with more batteries, tap the Battery tile ("3 batteries ›")
   for a page with every battery's charge, charging / discharging power and time left
   until full or empty. Only values your system reports are shown.

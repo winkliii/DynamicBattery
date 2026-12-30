@@ -25,6 +25,7 @@ const TXT = {
     live: (e, b, p, tgt) => `<br><span class="m">Acum: trimiți în rețea ${e}, bateria ia ${b}. Ce trece de ${p} merge în baterie → limita de încărcare ${tgt}. Se recalculează mereu după producție și prognoză; dacă prognoza nu mai ajunge să umple bateria, trece pe încărcare la maxim.</span>`,
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     pv: { title: "Producție solară", today: "azi", fcNow: "prognoză acum", more: (n) => `${n} invertoare ›`, page: (n) => `Invertoarele (${n})`, all: "Toate invertoarele", n: (i) => `Invertorul ${i}`, power: "Putere acum", yield: "Produs azi", share: "Din total", of: (k) => `din ${k} kW`, none: "nu produce acum", hint: "Arăt doar ce dă fiecare invertor; o valoare lipsă înseamnă că invertorul n-o trimite." },
+    hs: { title: "Consum casă", total: (w) => `total cu mașina ${w}`, fromPv: (p) => `${p}% acoperit de panouri`, noCar: "fără mașină" },
     srcActive: "folosită", srcTitle: "Surse de prognoză",
     bl: { title: (n) => `Bateriile (${n})`, n: (i) => `Baterie ${i}`, soc: "Încărcare", power: "Putere", left: "Timp rămas", toFull: (d, h) => `${d} până la plin (~${h})`, toEmpty: (d, h) => `${d} până la descărcare (~${h})`, idle: "în repaus — nu se schimbă", full: "plină", empty: "descărcată", reserve: (p) => `la rezervă (${p}%) — nu se mai descarcă`, cap: "Capacitate", limit: "Limită încărcare", total: "Toate bateriile", more: (n) => `${n} baterii ›`, close: "Închide", hint: "Arăt doar ce dă sistemul tău: o valoare lipsă înseamnă că invertorul n-o trimite.", noCap: "fără capacitate setată — nu pot socoti timpul", noPow: "fără senzor de putere" },
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
@@ -154,6 +155,7 @@ const TXT = {
     live: (e, b, p, tgt) => `<br><span class="m">Now: exporting ${e}, the battery takes ${b}. Anything above ${p} goes into the battery → charge limit ${tgt}. Recalculated all the time from production and the forecast; if the forecast can no longer fill the battery, it charges at full power.</span>`,
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     pv: { title: "Solar production", today: "today", fcNow: "forecast now", more: (n) => `${n} inverters ›`, page: (n) => `Inverters (${n})`, all: "All inverters", n: (i) => `Inverter ${i}`, power: "Power now", yield: "Produced today", share: "Of the total", of: (k) => `of ${k} kW`, none: "not producing now", hint: "Only what each inverter reports is shown; a missing value means the inverter does not send it." },
+    hs: { title: "House consumption", total: (w) => `total with the car ${w}`, fromPv: (p) => `${p}% covered by the panels`, noCar: "without the car" },
     srcActive: "in use", srcTitle: "Forecast sources",
     bl: { title: (n) => `Batteries (${n})`, n: (i) => `Battery ${i}`, soc: "Charge", power: "Power", left: "Time left", toFull: (d, h) => `${d} until full (~${h})`, toEmpty: (d, h) => `${d} until empty (~${h})`, idle: "idle — not changing", full: "full", empty: "empty", reserve: (p) => `at the reserve (${p}%) — no more discharging`, cap: "Capacity", limit: "Charge limit", total: "All batteries", more: (n) => `${n} batteries ›`, close: "Close", hint: "Only what your system provides is shown: a missing value means the inverter does not report it.", noCap: "no capacity set — cannot work out the time", noPow: "no power sensor" },
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
@@ -361,7 +363,8 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.pvt{margin-bottom:10px}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
+.foot{display:flex;justify-content:center;padding:4px 0 12px}.foot .btn{padding:10px 20px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
 .xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
 .act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:var(--card-background-color,#fff);padding-top:10px}
@@ -452,6 +455,7 @@ class SolarForecastFreeCard extends HTMLElement {
     const gc = (id, kE, lE, name) => `<div class="gc" data-k="${lE}"><div class="k">${name}</div><b id="${id}l"></b><div class="m" id="${id}k"></div></div>`;
     const sr = (id, name, desc) => `<div class="sr"><div class="l" data-k="${id}"><div>${name}</div><div class="m">${desc}</div></div><div class="stp"><button class="rb" data-step="${id}" data-d="-1">−</button><b id="${id}"></b><button class="rb" data-step="${id}" data-d="1">+</button></div></div>`;
     const head = `<div class="hd"><span class="h"><ha-icon icon="mdi:battery-sync"></ha-icon>${t.title}</span><button class="btn" id="setb"><ha-icon icon="mdi:cog" style="--mdc-icon-size:18px"></ha-icon>${t.settings}</button></div>`;
+    const headNoBtn = `<div class="hd"><span class="h"><ha-icon icon="mdi:battery-sync"></ha-icon>${t.title}</span></div>`;
     if (this._info && !this._entry) { r.innerHTML = `<style>${CSS}</style><ha-card><div class="warn">${t.noForecast}</div></ha-card>`; return; }
     const configured = this._entry && this._entry.battery;
     if (this._info && !configured) {
@@ -460,10 +464,10 @@ class SolarForecastFreeCard extends HTMLElement {
       return;
     }
     r.innerHTML = `<style>${CSS}</style><div class="w">
-<ha-card>${head}
+<ha-card>${headNoBtn}
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
 <div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div>
-<div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div>
+<div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
 <ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
@@ -471,7 +475,8 @@ class SolarForecastFreeCard extends HTMLElement {
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
 <ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
 ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><select id="hsoSel" class="sel"><option value="off">${t.carBat}</option><option value="on">${t.carSur}</option></select></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
-<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
+<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card>
+<div class="foot"><button class="btn" id="setb"><ha-icon icon="mdi:cog" style="--mdc-icon-size:18px"></ha-icon>${t.settings}</button></div></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
 
@@ -548,6 +553,11 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (ent) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: ent.dataset.ent }, bubbles: true, composed: true })); return; }
     if (has("bdlgin")) return;
     if (this._multi() && p.find((n) => n.dataset && (n.dataset.k === "soc" || n.dataset.k === "bp"))) { this._openBats(); return; }
+    if (p.find((n) => n.dataset && n.dataset.k === "hsrow")) {
+      const id = this._entry?.battery?.house_entity;
+      if (id) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+      return;
+    }
     if (p.find((n) => n.dataset && n.dataset.k === "pvrow")) {
       if (this._invs.length > 1) this._openBats("inv");
       else if (this._invs[0]) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._invs[0].pv }, bubbles: true, composed: true }));
@@ -766,7 +776,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const t = this._t, T = t.fc, pane = this.shadowRoot.getElementById("paneF"), f = this._fc;
     if (!pane || !f.planes) { if (pane) pane.innerHTML = ""; return; }
     const hc = this._hass.config || {}, atHome = Math.abs((+f.latitude || 0) - (hc.latitude || 0)) < 1e-4 && Math.abs((+f.longitude || 0) - (hc.longitude || 0)) < 1e-4;
-    const srcs = f.sources || [], fs = this._form.forecast_source || "internal";
+    const srcs = (f.sources || []).filter((s) => !s.info), fs = this._form.forecast_source || "internal";
     const srcOpt = (s) => `<option value="${esc(s.key)}" ${s.key === fs ? "selected" : ""}>${esc(s.name)}${s.today_kwh !== null && s.today_kwh !== undefined ? ` · ${T.srcToday} ${fmtN(s.today_kwh, 1)} kWh` : ""}${s.key !== "internal" && s.p10 === false ? ` · ${T.srcNoP10}` : ""}</option>`;
     pane.innerHTML = `<div class="chkbox"><b>📡 ${T.srcTitle}</b><div style="margin:6px 0"><select id="fsrc" class="sel" style="max-width:100%">${srcs.map(srcOpt).join("")}</select></div><div class="m">${srcs.length > 1 ? T.srcHelp : T.srcNone}</div></div><h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
 <h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div style="margin:8px 0;display:flex;align-items:center;gap:8px"><label for="pcount">${T.count}</label><select id="pcount" class="sel"></select></div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
@@ -1064,11 +1074,31 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const u = String(s.attributes.unit_of_measurement || "kWh").toLowerCase();
     return u === "wh" ? v / 1000 : u === "mwh" ? v * 1000 : v;
   }
+  _updHouse($, invs) {
+    const t = this._t, L = t.hs, b = this._entry?.battery || {}, tile = $("hsv")?.closest(".hst");
+    if (!tile) return;
+    let h = this._wOf(b.house_entity, false, null);
+    const car = Math.max(0, this._wOf(this._E?.car, false, null) || 0);
+    const total = b.house_minus_car ? h : this._wOf(b.load_entity, false, null);
+    if (!isNaN(h) && b.house_minus_car) h = Math.max(0, h - car);
+    tile.style.display = isNaN(h) ? "none" : "";
+    $("g2").classList.toggle("none", isNaN(h) && !invs.length);
+    if (isNaN(h)) return;
+    $("hsv").textContent = fmtW(h);
+    let pv = 0, seen = false;
+    invs.forEach((i) => { const a = this._pvOf(i); if (!isNaN(a)) { pv += Math.max(a, 0); seen = true; } });
+    const cov = seen && h > 0 ? Math.min(100, (pv / h) * 100) : NaN;
+    $("hss").textContent = [!isNaN(cov) ? L.fromPv(Math.round(cov)) : "", car > 20 && !isNaN(total) && total > h ? L.total(fmtW(total)) : ""].filter(Boolean).join(" · ");
+    $("hsb").style.width = isNaN(cov) ? "0%" : cov + "%";
+    $("hsb").style.background = C.pv;
+  }
+
   _updPv($) {
     const t = this._t, L = t.pv, row = $("pvv")?.closest(".pvt");
     if (!row) return;
     const invs = this._invs || [];
     row.style.display = invs.length ? "" : "none";
+    this._updHouse($, invs);
     if (!invs.length) return;
     let w = 0, ws = false, e = 0, es = false;
     invs.forEach((i) => { const a = this._pvOf(i); if (!isNaN(a)) { w += Math.max(a, 0); ws = true; } const b = this._kwhOf(i.energy); if (!isNaN(b)) { e += b; es = true; } });

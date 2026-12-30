@@ -50,21 +50,20 @@ class OpenMeteoClient:
         self._lon = round(longitude, 4)
         self._retry_delay = retry_delay
 
-    async def forecast(self, days: int) -> dict[str, Any]:
-        """15-minute deterministic forecast, including yesterday."""
-        return await self._get(
-            FORECAST_URL,
-            {
-                "latitude": self._lat,
-                "longitude": self._lon,
-                "minutely_15": ",".join(API_VARIABLES),
-                "past_days": 1,
-                "forecast_days": days,
-                "timezone": "UTC",
-                "wind_speed_unit": "ms",
-            },
-            "minutely_15",
-        )
+    async def forecast(self, days: int, model: str | None = None) -> dict[str, Any]:
+        """15-minute deterministic forecast, including yesterday (one weather model if given)."""
+        params: dict[str, Any] = {
+            "latitude": self._lat,
+            "longitude": self._lon,
+            "minutely_15": ",".join(API_VARIABLES),
+            "past_days": 1,
+            "forecast_days": days,
+            "timezone": "UTC",
+            "wind_speed_unit": "ms",
+        }
+        if model:
+            params["models"] = model
+        return await self._get(FORECAST_URL, params, "minutely_15")
 
     async def ensemble(self, model: str, days: int) -> dict[str, Any]:
         """Hourly ensemble forecast (all members) for one model."""

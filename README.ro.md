@@ -31,8 +31,11 @@ Home Assistant.
 * **Producție solară**: un rând deasupra bateriei cu puterea tuturor invertoarelor adunată,
   producția de azi și prognoza de acum; cu mai multe invertoare, îl apeși și vezi fiecare
   invertor (putere, produs azi, cât din total). Invertoarele sunt găsite automat.
-* **Sursele de prognoză una sub alta**: când ai mai multe prognoze (Open-Meteo, Solcast,
-  Forecast.Solar), apare valoarea de azi a fiecăreia, iar cea folosită e evidențiată.
+* **Consum casă** lângă Producția solară: puterea casei (fără mașină, când e măsurată separat)
+  și cât din ea acoperă panourile acum.
+* **Sursele de prognoză una sub alta**: valoarea de azi a fiecărei prognoze, cea folosită
+  evidențiată. Pe lângă prognoza principală apare mereu un al doilea model meteo (Open-Meteo
+  ECMWF), pentru comparație, plus Solcast / Forecast.Solar dacă le ai.
 * **Fiecare baterie în parte**: cu mai multe baterii, apeși cartela Baterie („3 baterii ›”)
   și vezi pentru fiecare baterie încărcarea, puterea de încărcare / descărcare și timpul
   rămas până la plin sau până la descărcare. Apar doar valorile pe care le dă sistemul tău.
