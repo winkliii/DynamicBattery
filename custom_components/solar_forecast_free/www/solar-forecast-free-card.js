@@ -26,6 +26,8 @@ const TXT = {
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     pv: { title: "Producție solară", today: "azi", fcNow: "prognoză acum", more: (n) => `${n} invertoare ›`, page: (n) => `Invertoarele (${n})`, all: "Toate invertoarele", n: (i) => `Invertorul ${i}`, power: "Putere acum", yield: "Produs azi", share: "Din total", of: (k) => `din ${k} kW`, none: "nu produce acum", hint: "Arăt doar ce dă fiecare invertor; o valoare lipsă înseamnă că invertorul n-o trimite." },
     hs: { title: "Consum casă", total: (w) => `total cu mașina ${w}`, fromPv: (p) => `${p}% acoperit de panouri`, noCar: "fără mașină" },
+    or: { title: "🧭 Orientarea din producție", found: (n) => `Din producția a ${n} zile senine, panourile par orientate altfel decât în prognoză:`, apply: "Aplică în prognoză", dismiss: "Ignoră", run: "Calculează acum", running: "Calculez (câteva secunde)…", applied: "Aplicat — prognoza se reface.", none: "Încă nu am calculat. Am nevoie de cel puțin 3 zile senine din ultimele 2 săptămâni (o fac singur în fiecare seară).", few: (n) => `Doar ${n} zile senine din ultimele 2 săptămâni; am nevoie de cel puțin 3.`, good: (n) => `Orientarea din prognoză se potrivește cu producția (${n} zile senine).`, small: (n) => `Diferență mică față de prognoză (${n} zile senine) — nu merită schimbat.`, help: "Compar forma producției din zilele senine cu cea calculată pentru multe orientări; sar orele în care invertorul e la limită.", better: (p) => `potrivire cu ${p}% mai bună`, err: "Nu am putut calcula: ", noSensor: "Lipsește senzorul de producție (puterea PV sau senzorul de calibrare)." },
+    st: { title: "Stringuri", power: "Putere", share: "Parte", est: "Estimat acum", orient: "Orientare", none: "Senzorii de tensiune / curent pe stringuri nu sunt activi.", hint: "Puterea = tensiune × curent. Estimarea împarte prognoza de acum după cât a produs fiecare string în zilele senine." },
     srcActive: "folosită", srcTitle: "Surse de prognoză",
     bl: { title: (n) => `Bateriile (${n})`, n: (i) => `Baterie ${i}`, soc: "Încărcare", power: "Putere", left: "Timp rămas", toFull: (d, h) => `${d} până la plin (~${h})`, toEmpty: (d, h) => `${d} până la descărcare (~${h})`, idle: "în repaus — nu se schimbă", full: "plină", empty: "descărcată", reserve: (p) => `la rezervă (${p}%) — nu se mai descarcă`, cap: "Capacitate", limit: "Limită încărcare", total: "Toate bateriile", more: (n) => `${n} baterii ›`, close: "Închide", hint: "Arăt doar ce dă sistemul tău: o valoare lipsă înseamnă că invertorul n-o trimite.", noCap: "fără capacitate setată — nu pot socoti timpul", noPow: "fără senzor de putere" },
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
@@ -156,6 +158,8 @@ const TXT = {
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     pv: { title: "Solar production", today: "today", fcNow: "forecast now", more: (n) => `${n} inverters ›`, page: (n) => `Inverters (${n})`, all: "All inverters", n: (i) => `Inverter ${i}`, power: "Power now", yield: "Produced today", share: "Of the total", of: (k) => `of ${k} kW`, none: "not producing now", hint: "Only what each inverter reports is shown; a missing value means the inverter does not send it." },
     hs: { title: "House consumption", total: (w) => `total with the car ${w}`, fromPv: (p) => `${p}% covered by the panels`, noCar: "without the car" },
+    or: { title: "🧭 Orientation from production", found: (n) => `From the production of ${n} clear days, the panels seem to face another way than in the forecast:`, apply: "Apply to the forecast", dismiss: "Dismiss", run: "Calculate now", running: "Calculating (a few seconds)…", applied: "Applied — the forecast is rebuilt.", none: "Not calculated yet. I need at least 3 clear days in the last 2 weeks (I do it on my own every evening).", few: (n) => `Only ${n} clear days in the last 2 weeks; I need at least 3.`, good: (n) => `The forecast's orientation matches the production (${n} clear days).`, small: (n) => `Small difference from the forecast (${n} clear days) — not worth changing.`, help: "The shape of the production on clear days is compared with the one calculated for many orientations; hours at the inverter limit are skipped.", better: (p) => `${p}% better fit`, err: "Could not calculate: ", noSensor: "No production sensor (PV power or calibration sensor)." },
+    st: { title: "Strings", power: "Power", share: "Share", est: "Expected now", orient: "Orientation", none: "The string voltage / current sensors are not enabled.", hint: "Power = voltage × current. The estimate splits the forecast of now by what each string produced on the clear days." },
     srcActive: "in use", srcTitle: "Forecast sources",
     bl: { title: (n) => `Batteries (${n})`, n: (i) => `Battery ${i}`, soc: "Charge", power: "Power", left: "Time left", toFull: (d, h) => `${d} until full (~${h})`, toEmpty: (d, h) => `${d} until empty (~${h})`, idle: "idle — not changing", full: "full", empty: "empty", reserve: (p) => `at the reserve (${p}%) — no more discharging`, cap: "Capacity", limit: "Charge limit", total: "All batteries", more: (n) => `${n} batteries ›`, close: "Close", hint: "Only what your system provides is shown: a missing value means the inverter does not report it.", noCap: "no capacity set — cannot work out the time", noPow: "no power sensor" },
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
@@ -363,7 +367,8 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.hdc .hd{margin:0}
+.hdc .hd{margin:0}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.strs{margin-top:12px}.strs table{width:100%;border-collapse:collapse;font-size:13px}.strs th{font-weight:400;color:var(--secondary-text-color);text-align:left;padding:4px 6px}.strs td{padding:5px 6px;border-top:1px solid var(--divider-color)}.strs td.n{text-align:right;white-space:nowrap}.strs .grp td{font-weight:500;padding-top:10px;border-top:none}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
 .xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
@@ -433,6 +438,7 @@ class SolarForecastFreeCard extends HTMLElement {
     this._cap = +b.capacity_kwh || +(e.settings?.capacity_kwh) || 20;
     this._bats = Array.isArray(b.batteries) ? b.batteries : [];
     this._invs = (Array.isArray(b.inverters) ? b.inverters : []).filter((i) => i && i.pv);
+    this._strs = Array.isArray(e.strings) ? e.strings : [];
     this._invKw = +(e.forecast?.inverter_kw) || 0;
     this._E.full = ent.battery_full_at;
     const ss = b.soc_settings || {};
@@ -465,7 +471,7 @@ class SolarForecastFreeCard extends HTMLElement {
     r.innerHTML = `<style>${CSS}</style><div class="w">
 <ha-card>
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
-<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div>
+<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div>
 <div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
@@ -548,6 +554,9 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       return;
     }
     if (has("bclose") || (p[0] && p[0].id === "bdlg")) { this._closeBats(); return; }
+    if (has("orApply") || has("orApply2")) { this._orient("apply"); return; }
+    if (has("orDismiss")) { this._orient("dismiss"); return; }
+    if (has("orRun")) { this._orient("run"); return; }
     const ent = p.find((n) => n.dataset && n.dataset.ent);
     if (ent) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: ent.dataset.ent }, bubbles: true, composed: true })); return; }
     if (has("bdlgin")) return;
@@ -558,7 +567,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       return;
     }
     if (p.find((n) => n.dataset && n.dataset.k === "pvrow")) {
-      if (this._invs.length > 1) this._openBats("inv");
+      if (this._invs.length > 1 || this._strs.length) this._openBats("inv");
       else if (this._invs[0]) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._invs[0].pv }, bubbles: true, composed: true }));
       return;
     }
@@ -630,6 +639,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     }
     if (this._bopen) this._renderBats();
     this._updPv($);
+    this._updOrient($);
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -777,7 +787,9 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const hc = this._hass.config || {}, atHome = Math.abs((+f.latitude || 0) - (hc.latitude || 0)) < 1e-4 && Math.abs((+f.longitude || 0) - (hc.longitude || 0)) < 1e-4;
     const srcs = (f.sources || []).filter((s) => !s.info), fs = this._form.forecast_source || "internal";
     const srcOpt = (s) => `<option value="${esc(s.key)}" ${s.key === fs ? "selected" : ""}>${esc(s.name)}${s.today_kwh !== null && s.today_kwh !== undefined ? ` · ${T.srcToday} ${fmtN(s.today_kwh, 1)} kWh` : ""}${s.key !== "internal" && s.p10 === false ? ` · ${T.srcNoP10}` : ""}</option>`;
-    pane.innerHTML = `<div class="chkbox"><b>📡 ${T.srcTitle}</b><div style="margin:6px 0"><select id="fsrc" class="sel" style="max-width:100%">${srcs.map(srcOpt).join("")}</select></div><div class="m">${srcs.length > 1 ? T.srcHelp : T.srcNone}</div></div><h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
+    const OR = this._t.or, oo = this._entry?.forecast?.orient;
+    const orBox = `<div class="chkbox"><b>${OR.title}</b><div class="m" style="margin:4px 0 6px">${OR.help}</div><div id="orRes">${this._orientText(oo)}${oo && oo.worth && !oo.dismissed ? `<div class="acts" style="margin-top:6px"><button class="btn" id="orApply2">${OR.apply}</button></div>` : ""}</div><div style="margin-top:8px"><button class="btn" id="orRun">${OR.run}</button></div></div>`;
+    pane.innerHTML = orBox + `<div class="chkbox"><b>📡 ${T.srcTitle}</b><div style="margin:6px 0"><select id="fsrc" class="sel" style="max-width:100%">${srcs.map(srcOpt).join("")}</select></div><div class="m">${srcs.length > 1 ? T.srcHelp : T.srcNone}</div></div><h3>${T.location}</h3><div style="margin:4px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn" id="phome">🏠 ${T.useHome}</button><span class="m">${atHome ? T.isHome : T.notHome}</span></div><div class="fld" data-fc="location"></div>
 <h3>${T.planes}</h3><div class="m">${T.azHelp}</div><div style="margin:8px 0;display:flex;align-items:center;gap:8px"><label for="pcount">${T.count}</label><select id="pcount" class="sel"></select></div><div id="planes"></div><button class="btn" id="padd" style="margin-top:6px">${T.add}</button> <span class="m" id="ptot"></span>
 <h3>${t.sections.par}</h3>${["inverter_kw", "max_ac_kw", "losses", "temp_coeff", "albedo", "calibration_sensor", "ensemble_models", "update_minutes", "forecast_days"].map((k) => `<div class="fld" data-fc="${k}"></div>`).join("")}`;
     const SEL = {
@@ -1073,6 +1085,41 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const u = String(s.attributes.unit_of_measurement || "kWh").toLowerCase();
     return u === "wh" ? v / 1000 : u === "mwh" ? v * 1000 : v;
   }
+  _orientRows(o) {
+    return `<table>${(o.planes || []).map((p) => `<tr><td>${esc(p.name || "—")}</td><td>${Math.round(p.azimuth_now)}° / ${Math.round(p.tilt_now)}°</td><td>→</td><td><b>${p.azimuth}° / ${p.tilt}°</b>${p.azimuth_pm ? ` <span class="m">±${p.azimuth_pm}°</span>` : ""}</td></tr>`).join("")}</table>`;
+  }
+  _updOrient($) {
+    const box = $("orb"); if (!box) return;
+    const o = this._entry?.forecast?.orient, L = this._t.or;
+    if (!o || !o.worth || o.dismissed) { box.style.display = "none"; return; }
+    const key = JSON.stringify([o.at, o.dismissed]);
+    box.style.display = "";
+    if (box.dataset.k === key) return;
+    box.dataset.k = key;
+    box.innerHTML = `<b>${L.title}</b><div>${L.found(o.days.length)}</div>${this._orientRows(o)}<div class="m">${L.better(Math.round((o.improvement || 0) * 100))}</div>${this._admin ? `<div class="acts"><button class="btn" id="orApply">${L.apply}</button><button class="btn" id="orDismiss">${L.dismiss}</button></div>` : ""}`;
+  }
+  _orientText(o) {
+    const L = this._t.or;
+    if (!o) return L.none;
+    if (o.error) return L.err + (o.error === "no_sensor" ? L.noSensor : o.error);
+    const n = (o.days || []).length;
+    if (o.worth) return `${L.found(n)}${this._orientRows(o)}<div class="m">${L.better(Math.round((o.improvement || 0) * 100))}</div>`;
+    if (o.reason === "few_clear_days") return L.few(n);
+    if (o.reason === "already_good") return L.good(n);
+    return L.small(n) + this._orientRows(o);
+  }
+  async _orient(action) {
+    const L = this._t.or, box = this.shadowRoot.getElementById("orRes");
+    if (action === "run" && box) box.innerHTML = esc(L.running);
+    try {
+      const r = await this._hass.callWS({ type: "solar_forecast_free/orientation", entry_id: this._entry.entry_id, action });
+      if (action === "run") { this._entry.forecast.orient = r; if (box) box.innerHTML = this._orientText(r) + (r && r.worth ? `<div class="acts" style="margin-top:6px"><button class="btn" id="orApply2">${L.apply}</button></div>` : ""); }
+      else if (action === "apply") { if (box) box.innerHTML = esc(L.applied); if (this._entry.forecast.orient) this._entry.forecast.orient.dismissed = true; }
+      else if (this._entry.forecast.orient) this._entry.forecast.orient.dismissed = true;
+      this._update();
+    } catch (e) { if (box) box.innerHTML = esc(L.err + (e.message || e)); }
+  }
+
   _updHouse($, invs) {
     const t = this._t, L = t.hs, b = this._entry?.battery || {}, tile = $("hsv")?.closest(".hst");
     if (!tile) return;
@@ -1119,6 +1166,23 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   _openBats(mode) { this._bmode = mode === "inv" ? "inv" : "bat"; this._bopen = true; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = ""; this._renderBats(); }
   _closeBats() { this._bopen = false; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = "none"; }
 
+  _stringsHtml() {
+    const t = this._t, S = t.st, st = this._hass.states, strs = this._strs || [];
+    if (!strs.length) return `<div class="strs m" style="font-size:12px;color:var(--secondary-text-color)">${S.none}</div>`;
+    const fnow = this._wOf(this._entry?.entities?.power_now, false, null);
+    const vals = strs.map((x) => { const v = parseFloat(st[x.voltage]?.state), a = parseFloat(st[x.current]?.state); return { x, v, a, w: !isNaN(v) && !isNaN(a) ? v * a : NaN }; });
+    const tot = vals.reduce((s, r) => s + (isNaN(r.w) ? 0 : r.w), 0);
+    let grp = null, rows = "";
+    vals.forEach((r) => {
+      const g = r.x.inverter || "";
+      if (g !== grp) { grp = g; rows += `<tr class="grp"><td colspan="5">${esc(g || "—")}</td></tr>`; }
+      const share = r.x.share !== null && r.x.share !== undefined ? r.x.share : tot > 0 && !isNaN(r.w) ? r.w / tot : NaN;
+      const est = !isNaN(fnow) && !isNaN(share) ? fnow * share : NaN;
+      rows += `<tr><td data-ent="${esc(r.x.voltage)}" style="cursor:pointer">PV${r.x.index}<div class="m" style="font-size:11px">${isNaN(r.v) ? "" : Math.round(r.v) + " V · "}${isNaN(r.a) ? "" : fmtN(r.a, 2) + " A"}</div></td><td class="n"><b>${isNaN(r.w) ? "–" : fmtW(r.w)}</b></td><td class="n">${isNaN(share) ? "–" : Math.round(share * 100) + "%"}</td><td class="n">${isNaN(est) ? "–" : fmtW(est)}</td><td class="n">${r.x.azimuth !== null && r.x.azimuth !== undefined ? `${r.x.azimuth}° / ${r.x.tilt}°` : "–"}</td></tr>`;
+    });
+    return `<div class="strs"><b>${S.title}</b><table><tr><th></th><th class="n">${S.power}</th><th class="n">${S.share}</th><th class="n">${S.est}</th><th class="n">${S.orient}</th></tr>${rows}</table><div class="m" style="font-size:12px;color:var(--secondary-text-color);margin-top:6px">${S.hint}</div></div>`;
+  }
+
   _renderInvs(host) {
     const t = this._t, L = t.pv, st = this._hass.states, invs = this._invs || [];
     const vals = invs.map((i) => ({ i, w: this._pvOf(i), e: this._kwhOf(i.energy) }));
@@ -1132,7 +1196,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       return `<div class="bc ${cls}"><div class="bh"><b>${esc(name)}</b><span class="m">${esc(sub)}</span></div><div class="bv">${cells.join("")}</div>${share !== null && !isNaN(share) ? `<div class="bar"><span style="width:${Math.max(0, Math.min(100, share))}%;background:${C.pv}"></span></div>` : ""}${!isNaN(w) && w <= 20 ? `<div class="tl">${L.none}</div>` : ""}</div>`;
     };
     const rows = vals.map((v, n) => card("", v.i.name || L.n(n + 1), st[v.i.pv]?.attributes?.friendly_name || "", v.w, v.e, tw > 0 && !isNaN(v.w) ? (Math.max(v.w, 0) / tw) * 100 : NaN, { pv: v.i.pv, energy: v.i.energy }));
-    host.innerHTML = `<div class="bhd"><b>${L.page(invs.length)}</b><button class="btn" id="bclose">✕ ${t.bl.close}</button></div><div class="bl">${card("tot", L.all, "", tw, te, null, {})}${rows.join("")}</div><div class="m" style="margin-top:12px;font-size:12px;color:var(--secondary-text-color)">${L.hint}</div>`;
+    host.innerHTML = `<div class="bhd"><b>${L.page(invs.length)}</b><button class="btn" id="bclose">✕ ${t.bl.close}</button></div><div class="bl">${invs.length > 1 ? card("tot", L.all, "", tw, te, null, {}) : ""}${rows.join("")}</div>${this._stringsHtml()}<div class="m" style="margin-top:12px;font-size:12px;color:var(--secondary-text-color)">${L.hint}</div>`;
   }
 
   _renderBats() {

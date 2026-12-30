@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.16.1"
+VERSION = "0.17.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -98,6 +98,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_save_forecast)
     websocket_api.async_register_command(hass, ws_check_signs)
     websocket_api.async_register_command(hass, ws_approve_test)
+    websocket_api.async_register_command(hass, ws_orientation)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -165,7 +166,9 @@ def ws_info(
                 "forecast": {
                     **_forecast_settings(entry, settings),
                     "sources": _sources(hass, entry),
+                    "orient": _orient_public(coord),
                 },
+                "strings": _strings(hass, coord),
             }
         )
     connection.send_result(msg["id"], {"entries": entries, "is_admin": connection.user.is_admin})
@@ -367,6 +370,77 @@ async def ws_check_signs(
         connection.send_error(msg["id"], "check_failed", str(err))
         return
     connection.send_result(msg["id"], result)
+
+
+def _orient_public(coord: Any) -> dict[str, Any] | None:
+    res = coord.orientation() if hasattr(coord, "orientation") else None
+    if not res:
+        return None
+    return {k: v for k, v in res.items() if k != "sugg"}
+
+
+def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
+    """The PV strings with sensors on, plus what the orientation guess found for them."""
+    from . import strings  # noqa: PLC0415
+
+    found = strings.string_entities(hass)
+    res = coord.orientation() if hasattr(coord, "orientation") else None
+    known = {s["voltage"]: s for s in (res or {}).get("strings", [])}
+    for s in found:
+        k = known.get(s["voltage"])
+        if k:
+            s.update({x: k.get(x) for x in ("azimuth", "tilt", "share", "days")})
+    return found
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/orientation",
+        vol.Required("entry_id"): str,
+        vol.Optional("action", default="get"): vol.In(["get", "run", "apply", "dismiss"]),
+    }
+)
+@websocket_api.async_response
+async def ws_orientation(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Orientation guessed from production: show, compute now, apply to the planes, dismiss."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN or not hasattr(entry, "runtime_data"):
+        connection.send_error(msg["id"], "not_found", "Entry not found")
+        return
+    coord = entry.runtime_data
+    action = msg["action"]
+    if action != "get" and not connection.user.is_admin:
+        connection.send_error(msg["id"], "unauthorized", "Admin only")
+        return
+    if action == "run":
+        connection.send_result(msg["id"], _orient_public_res(await coord.async_orientation()))
+        return
+    if action == "dismiss":
+        coord.dismiss_orientation()
+        connection.send_result(msg["id"], {"ok": True})
+        return
+    res = coord.orientation()
+    if action == "apply":
+        if not res or not res.get("planes"):
+            connection.send_error(msg["id"], "no_suggestion", "Nothing to apply")
+            return
+        for p in res["planes"]:
+            sub = entry.subentries.get(p.get("subentry_id") or "")
+            if sub is None:
+                continue
+            data = {**sub.data, CONF_AZIMUTH: float(p["azimuth"]), CONF_TILT: float(p["tilt"])}
+            hass.config_entries.async_update_subentry(entry, sub, data=data)
+        coord.dismiss_orientation()
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+        connection.send_result(msg["id"], {"ok": True})
+        return
+    connection.send_result(msg["id"], _orient_public_res(res))
+
+
+def _orient_public_res(res: dict[str, Any] | None) -> dict[str, Any] | None:
+    return {k: v for k, v in res.items() if k != "sugg"} if res else None
 
 
 def _sources(hass: HomeAssistant, entry: Any) -> list[dict[str, Any]]:

@@ -215,6 +215,14 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
 
         raw = deterministic_raw(det, self.planes, self.params, self.latitude, self.longitude)
         await self._calibrate(now)
+        self._maybe_orient(now)
+        if not getattr(self, "_strings_checked", False):
+            self._strings_checked = True
+            from . import strings  # noqa: PLC0415
+
+            self.hass.async_create_background_task(
+                strings.async_enable_string_entities(self.hass), f"{DOMAIN} strings"
+            )
         ens = self._cache.get("ens", {})
         percentiles = (
             {k: tuple(v) for k, v in ens.get("p", {}).items()}
@@ -384,7 +392,160 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         )
         _LOGGER.debug("Calibration %s: ratio %s, factor %s", day, ratio, calib["factor"])
 
-    async def _actual_hours(self, day: Any) -> dict[str, float]:
+    # -------------------------------------------------------------- orientation
+    def orient_sensors(self) -> list[str]:
+        """What measures the whole production: the calibration sensor, else the PV power."""
+        if self.calibration_sensor:
+            return [self.calibration_sensor]
+        opt = self.optimizer
+        return [i["pv"] for i in opt.inverters()] if opt is not None else []
+
+    def _maybe_orient(self, now: datetime) -> None:
+        """Once a day, in the evening, look again at the orientation (in the background)."""
+        local = dt_util.as_local(now)
+        if local.hour < 18 or not self.planes or not self.orient_sensors():
+            return
+        if self._cache.get("orient_checked") == local.date().isoformat():
+            return
+        self._cache["orient_checked"] = local.date().isoformat()
+        self.hass.async_create_background_task(
+            self.async_orientation(auto=True), f"{DOMAIN} orientation"
+        )
+
+    async def async_orientation(self, auto: bool = False) -> dict[str, Any]:
+        """Guess the orientation from the last two weeks; keep and return the result."""
+        from . import orient, strings  # noqa: PLC0415
+
+        now = dt_util.utcnow()
+        sensors = self.orient_sensors()
+        if not sensors:
+            return {"error": "no_sensor"}
+        if auto:
+            await strings.async_enable_string_entities(self.hass)
+        try:
+            data = await self.client.past_hourly(14)
+        except OpenMeteoError as err:
+            return {"error": str(err)}
+        weather = orient.weather_hours(data, self.latitude, self.longitude)
+        today = dt_util.as_local(now).date()
+        actual: dict[str, dict[str, float]] = {}
+        for back in range(1, 15):
+            day = today - timedelta(days=back)
+            hours: dict[str, float] = {}
+            for sensor in sensors:
+                try:
+                    part = await self._actual_hours(day, sensor)
+                except Exception:  # noqa: BLE001 - recorder problems: skip the day
+                    part = {}
+                for k, v in part.items():
+                    hours[k] = hours.get(k, 0.0) + v
+            if hours:
+                actual[day.isoformat()] = hours
+        planes = [
+            {
+                "subentry_id": sub.subentry_id,
+                "name": sub.title,
+                "azimuth": float(sub.data[CONF_AZIMUTH]),
+                "tilt": float(sub.data[CONF_TILT]),
+                "kwp": float(sub.data[CONF_KWP]),
+            }
+            for sub in self.config_entry.subentries.values()
+            if sub.subentry_type == SUBENTRY_TYPE_PLANE
+        ]
+        result = await self.hass.async_add_executor_job(
+            orient.fit,
+            planes,
+            self.params,
+            self.latitude,
+            self.longitude,
+            weather,
+            actual,
+            self.limit,
+        )
+        # each string on its own (when the inverter reports PV voltage and current)
+        found = strings.string_entities(self.hass)
+        string_res = []
+        for s in found:
+            series: dict[str, dict[str, float]] = {}
+            for back in range(1, 15):
+                day = today - timedelta(days=back)
+                try:
+                    v = await self._actual_hours(day, s["voltage"])
+                    a = await self._actual_hours(day, s["current"])
+                except Exception:  # noqa: BLE001
+                    continue
+                hrs = {k: v[k] * a[k] / 1000 for k in v if k in a}
+                if hrs:
+                    series[day.isoformat()] = hrs
+            one = [{"azimuth": 180, "tilt": 30, "kwp": 1.0, "name": s["name"]}]
+            r = await self.hass.async_add_executor_job(
+                orient.fit, one, self.params, self.latitude, self.longitude, weather, series, None
+            )
+            energy = sum(sum(h.values()) for d, h in series.items() if d in r["days"])
+            string_res.append(
+                {
+                    **s,
+                    "days": len(r["days"]),
+                    "azimuth": r["planes"][0]["azimuth"] if r["planes"] else None,
+                    "tilt": r["planes"][0]["tilt"] if r["planes"] else None,
+                    "energy_clear_kwh": round(energy, 2),
+                }
+            )
+        total = sum(x["energy_clear_kwh"] for x in string_res) or 0.0
+        for x in string_res:
+            x["share"] = round(x["energy_clear_kwh"] / total, 4) if total else None
+        old = self._cache.get("orient") or {}
+        result["strings"] = string_res
+        result["at"] = now.isoformat()
+        same = [(p["azimuth"], p["tilt"]) for p in result.get("planes", [])] == old.get("sugg")
+        result["sugg"] = [(p["azimuth"], p["tilt"]) for p in result.get("planes", [])]
+        result["dismissed"] = bool(old.get("dismissed")) and same
+        self._cache["orient"] = result
+        self._store.async_delay_save(lambda: self._cache, 5)
+        if auto and result.get("worth") and not result["dismissed"] and not same:
+            self._notify_orientation(result)
+        return result
+
+    def orientation(self) -> dict[str, Any] | None:
+        return self._cache.get("orient")
+
+    def dismiss_orientation(self) -> None:
+        if self._cache.get("orient"):
+            self._cache["orient"]["dismissed"] = True
+            self._store.async_delay_save(lambda: self._cache, 5)
+
+    def _notify_orientation(self, result: dict[str, Any]) -> None:
+        from homeassistant.components import persistent_notification  # noqa: PLC0415
+
+        ro = (self.hass.config.language or "").startswith("ro")
+        rows = [
+            f"{p['name'] or '-'}: {p['azimuth_now']:.0f}°/{p['tilt_now']:.0f}° → "
+            f"{p['azimuth']}°/{p['tilt']}°"
+            for p in result["planes"]
+        ]
+        n = len(result["days"])
+        if ro:
+            title = "Dynamic Battery: orientarea panourilor"
+            msg = (
+                f"Din producția a {n} zile senine, panourile par orientate altfel decât în "
+                "prognoză:\n\n" + "\n".join(rows) + "\n\nDeschide pagina Dynamic Battery "
+                "și apasă „Aplică în prognoză” ca prognoza să le folosească."
+            )
+        else:
+            title = "Dynamic Battery: panel orientation"
+            msg = (
+                f"From the production of {n} clear days, the panels seem to face another "
+                "way than in the forecast:\n\n" + "\n".join(rows) + "\n\nOpen the Dynamic "
+                'Battery page and tap "Apply to the forecast".'
+            )
+        persistent_notification.async_create(
+            self.hass,
+            msg,
+            title=title,
+            notification_id=f"{DOMAIN}_orient_{self.config_entry.entry_id}",
+        )
+
+    async def _actual_hours(self, day: Any, sensor: str | None = None) -> dict[str, float]:
         """Real production per hour (kWh) from long-term statistics."""
         from homeassistant.components.recorder import get_instance  # noqa: PLC0415
         from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
@@ -394,11 +555,14 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         start_local = dt_util.start_of_local_day(day)
         start = dt_util.as_utc(start_local)
         end = dt_util.as_utc(start_local + timedelta(days=1))
-        sensor = self.calibration_sensor
+        sensor = sensor or self.calibration_sensor
         state = self.hass.states.get(sensor) if sensor else None
-        is_power = bool(state and state.attributes.get("device_class") == "power")
-        types: set[Any] = {"mean"} if is_power else {"change"}
-        units = {"power": "kW"} if is_power else {"energy": "kWh"}
+        dc = state.attributes.get("device_class") if state else None
+        unit = str(state.attributes.get("unit_of_measurement") or "") if state else ""
+        is_power = dc == "power" or unit in ("W", "kW", "MW")
+        is_mean = is_power or dc in ("voltage", "current") or unit in ("V", "A")
+        types: set[Any] = {"mean"} if is_mean else {"change"}
+        units = {"power": "kW"} if is_power else ({} if is_mean else {"energy": "kWh"})
         stats = await get_instance(self.hass).async_add_executor_job(
             statistics_during_period,
             self.hass,
@@ -411,7 +575,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         )
         out: dict[str, float] = {}
         for row in stats.get(sensor, []):
-            value = row.get("mean" if is_power else "change")
+            value = row.get("mean" if is_mean else "change")
             if value is None:
                 continue
             begin = row["start"]

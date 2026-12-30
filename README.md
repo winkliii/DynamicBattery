@@ -35,6 +35,14 @@ PV model runs locally inside Home Assistant.
   forecast bar and the one in use is marked. Besides the main forecast, a second weather
   model (Open-Meteo ECMWF) is always shown for comparison, plus Solcast / Forecast.Solar
   if you have them.
+* **Orientation from production**: every evening the integration compares the shape of
+  the production on the clear days of the last two weeks with the one calculated for many
+  orientations. When the panels clearly face another way than in the forecast, it says so
+  (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
+  in ⚙ Settings → ☀ Forecast → "Calculate now".
+* **PV strings**: the string voltage / current sensors the inverter integration leaves
+  disabled are turned on (you get a notification with the list). Tap Solar production to
+  see each string's power, share, expected power now and guessed orientation.
 * **Each battery on its own**: with more batteries, tap the Battery tile ("3 batteries ›")
   for a page with every battery's charge, charging / discharging power and time left
   until full or empty. Only values your system reports are shown.

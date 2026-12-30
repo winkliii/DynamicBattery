@@ -65,6 +65,22 @@ class OpenMeteoClient:
             params["models"] = model
         return await self._get(FORECAST_URL, params, "minutely_15")
 
+    async def past_hourly(self, days: int) -> dict[str, Any]:
+        """Hourly weather of the past days (for the orientation guess)."""
+        return await self._get(
+            FORECAST_URL,
+            {
+                "latitude": self._lat,
+                "longitude": self._lon,
+                "hourly": ",".join(API_VARIABLES),
+                "past_days": days,
+                "forecast_days": 1,
+                "timezone": "UTC",
+                "wind_speed_unit": "ms",
+            },
+            "hourly",
+        )
+
     async def ensemble(self, model: str, days: int) -> dict[str, Any]:
         """Hourly ensemble forecast (all members) for one model."""
         return await self._get(
