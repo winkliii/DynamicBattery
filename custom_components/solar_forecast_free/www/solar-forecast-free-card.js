@@ -363,7 +363,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.foot{display:flex;justify-content:center;padding:4px 0 12px}.foot .btn{padding:10px 20px}
+.hdc .hd{margin:0}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
 .xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
@@ -455,7 +455,6 @@ class SolarForecastFreeCard extends HTMLElement {
     const gc = (id, kE, lE, name) => `<div class="gc" data-k="${lE}"><div class="k">${name}</div><b id="${id}l"></b><div class="m" id="${id}k"></div></div>`;
     const sr = (id, name, desc) => `<div class="sr"><div class="l" data-k="${id}"><div>${name}</div><div class="m">${desc}</div></div><div class="stp"><button class="rb" data-step="${id}" data-d="-1">−</button><b id="${id}"></b><button class="rb" data-step="${id}" data-d="1">+</button></div></div>`;
     const head = `<div class="hd"><span class="h"><ha-icon icon="mdi:battery-sync"></ha-icon>${t.title}</span><button class="btn" id="setb"><ha-icon icon="mdi:cog" style="--mdc-icon-size:18px"></ha-icon>${t.settings}</button></div>`;
-    const headNoBtn = `<div class="hd"><span class="h"><ha-icon icon="mdi:battery-sync"></ha-icon>${t.title}</span></div>`;
     if (this._info && !this._entry) { r.innerHTML = `<style>${CSS}</style><ha-card><div class="warn">${t.noForecast}</div></ha-card>`; return; }
     const configured = this._entry && this._entry.battery;
     if (this._info && !configured) {
@@ -464,7 +463,7 @@ class SolarForecastFreeCard extends HTMLElement {
       return;
     }
     r.innerHTML = `<style>${CSS}</style><div class="w">
-<ha-card>${headNoBtn}
+<ha-card>
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
 <div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div>
 <div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div></div></div>
@@ -473,10 +472,10 @@ class SolarForecastFreeCard extends HTMLElement {
 <ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
+<ha-card class="hdc">${head}</ha-card>
 <ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
 ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><select id="hsoSel" class="sel"><option value="off">${t.carBat}</option><option value="on">${t.carSur}</option></select></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
-<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card>
-<div class="foot"><button class="btn" id="setb"><ha-icon icon="mdi:cog" style="--mdc-icon-size:18px"></ha-icon>${t.settings}</button></div></div>${this._dlgHtml()}`;
+<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
 
