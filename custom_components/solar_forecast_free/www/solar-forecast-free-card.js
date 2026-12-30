@@ -24,6 +24,7 @@ const TXT = {
     setTitle: "Setări optimizare", expThr: "Prag injecție (când optimizarea e pornită)", expThrD: "cât lași să plece în rețea; ce trece peste merge în baterie. Pune-l sub limita de injecție a invertorului (rezervă ~2 kW). Nu e încărcarea din rețea.",
     live: (e, b, p, tgt) => `<br><span class="m">Acum: trimiți în rețea ${e}, bateria ia ${b}. Ce trece de ${p} merge în baterie → limita de încărcare ${tgt}. Se recalculează mereu după producție și prognoză; dacă prognoza nu mai ajunge să umple bateria, trece pe încărcare la maxim.</span>`,
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
+    bl: { title: (n) => `Bateriile (${n})`, n: (i) => `Baterie ${i}`, soc: "Încărcare", power: "Putere", left: "Timp rămas", toFull: (d, h) => `${d} până la plin (~${h})`, toEmpty: (d, h) => `${d} până la descărcare (~${h})`, idle: "în repaus — nu se schimbă", full: "plină", empty: "descărcată", reserve: (p) => `la rezervă (${p}%) — nu se mai descarcă`, cap: "Capacitate", limit: "Limită încărcare", total: "Toate bateriile", more: (n) => `${n} baterii ›`, close: "Închide", hint: "Arăt doar ce dă sistemul tău: o valoare lipsă înseamnă că invertorul n-o trimite.", noCap: "fără capacitate setată — nu pot socoti timpul", noPow: "fără senzor de putere" },
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
     socBackup: "Rezervă pentru backup", socBackupD: "nu se descarcă sub ea cât e rețea (invertor)",
     socMin: "Descărcare minimă", socMinD: "pragul de jos al bateriei (invertor)",
@@ -147,6 +148,7 @@ const TXT = {
     setTitle: "Optimisation settings", expThr: "Export threshold (when the optimisation is on)", expThrD: "how much you let go to the grid; anything above goes into the battery. Keep it below the inverter's export limit (~2 kW margin). Not grid charging.",
     live: (e, b, p, tgt) => `<br><span class="m">Now: exporting ${e}, the battery takes ${b}. Anything above ${p} goes into the battery → charge limit ${tgt}. Recalculated all the time from production and the forecast; if the forecast can no longer fill the battery, it charges at full power.</span>`,
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
+    bl: { title: (n) => `Batteries (${n})`, n: (i) => `Battery ${i}`, soc: "Charge", power: "Power", left: "Time left", toFull: (d, h) => `${d} until full (~${h})`, toEmpty: (d, h) => `${d} until empty (~${h})`, idle: "idle — not changing", full: "full", empty: "empty", reserve: (p) => `at the reserve (${p}%) — no more discharging`, cap: "Capacity", limit: "Charge limit", total: "All batteries", more: (n) => `${n} batteries ›`, close: "Close", hint: "Only what your system provides is shown: a missing value means the inverter does not report it.", noCap: "no capacity set — cannot work out the time", noPow: "no power sensor" },
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
     socBackup: "Backup reserve", socBackupD: "not discharged below this while the grid is up (inverter)",
     socMin: "Minimum discharge", socMinD: "lowest battery level (inverter)",
@@ -343,6 +345,10 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .warn{padding:12px;border-radius:12px;background:rgba(239,159,39,.15);font-size:14px}
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-start;justify-content:center;z-index:10;overflow:auto;padding:24px 12px}
 .dlg .in{background:var(--card-background-color,#fff);color:var(--primary-text-color);border-radius:16px;max-width:640px;width:100%;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.bl{display:flex;flex-direction:column;gap:10px;margin-top:12px}.bc{border:1px solid var(--divider-color);border-radius:14px;padding:12px 14px}.bc.tot{background:var(--secondary-background-color)}
+.bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
+.bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
 .xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
 .act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:var(--card-background-color,#fff);padding-top:10px}
@@ -458,7 +464,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     return `<div class="sr"><div class="l" data-k="${id}"><div>${name}</div><div class="m">${desc}</div></div><div class="stp">${editable ? `<button class="rb" data-step="${id}" data-d="-1">−</button>` : ""}<b id="${id}"></b>${editable ? `<button class="rb" data-step="${id}" data-d="1">+</button>` : ""}</div></div>`;
   }
 
-  _dlgHtml() { return `<div class="dlg" id="dlg" style="display:none"><div class="in" id="dlgin"></div></div>`; }
+  _dlgHtml() { return `<div class="dlg" id="dlg" style="display:none"><div class="in" id="dlgin"></div></div><div class="dlg" id="bdlg" style="display:none"><div class="in" id="bdlgin"></div></div>`; }
   _wireDialog() { /* events handled in _click */ }
 
   _s(k) { const id = this._E?.[k]; return id ? this._hass.states[id] : undefined; }
@@ -521,6 +527,11 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       if (v !== undefined && v !== null) this._hass.callService("number", "set_value", { entity_id: this._E.pfc, value: Math.round(v) });
       return;
     }
+    if (has("bclose") || (p[0] && p[0].id === "bdlg")) { this._closeBats(); return; }
+    const ent = p.find((n) => n.dataset && n.dataset.ent);
+    if (ent) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: ent.dataset.ent }, bubbles: true, composed: true })); return; }
+    if (has("bdlgin")) return;
+    if (this._multi() && p.find((n) => n.dataset && (n.dataset.k === "soc" || n.dataset.k === "bp"))) { this._openBats(); return; }
     if (p.find((n) => n.id === "dlgin")) return;
     const stp = p.find((n) => n.dataset && n.dataset.step);
     if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
@@ -581,6 +592,13 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     $("st").innerHTML = st;
     this._updRec(en);
 
+    const socTop = r.querySelector('[data-k="soc"] .top');
+    if (socTop) {
+      let nb = $("socn");
+      if (this._multi()) { if (!nb) { nb = document.createElement("span"); nb.id = "socn"; nb.className = "nb"; socTop.appendChild(nb); } nb.textContent = t.bl.more(this._bats.length); }
+      else if (nb) nb.remove();
+    }
+    if (this._bopen) this._renderBats();
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -974,6 +992,52 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       box.appendChild(row);
     });
     host.querySelector("[data-xadd]").addEventListener("click", () => { list.push({ limit: "", soc: "", power: "", invert: !!this._form.battery_power_invert, capacity_kwh: "", discharge: "", voltage: "" }); this._renderBatteries(host); });
+  }
+
+  _openBats() { this._bopen = true; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = ""; this._renderBats(); }
+  _closeBats() { this._bopen = false; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = "none"; }
+
+  _renderBats() {
+    const host = this.shadowRoot.getElementById("bdlgin"); if (!host || !this._hass) return;
+    const t = this._t, L = t.bl, st = this._hass.states, bats = this._bats || [];
+    const num = (id) => { const v = parseFloat(st[id]?.state); return isNaN(v) ? NaN : v; };
+    const top = this._E?.smx && !isNaN(this._v("smx")) ? this._v("smx") : 100;
+    const floor = Math.max(0, ...["smn", "sbk"].map((k) => (this._E?.[k] ? this._v(k) : NaN)).filter((x) => !isNaN(x)));
+    const hm = (min) => new Date(Date.now() + min * 60000).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
+    const dur = (min) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`);
+    const low = () => (floor > 0 ? L.reserve(Math.round(floor)) : L.empty);
+    const timeLeft = (soc, w, cap) => {
+      if (isNaN(w)) return L.noPow;
+      if (Math.abs(w) < 20) return isNaN(soc) ? L.idle : soc >= top - 0.5 ? L.full : soc <= floor + 0.5 ? low() : L.idle;
+      if (isNaN(soc)) return "";
+      if (!(cap > 0)) return L.noCap;
+      if (w > 0) { if (soc >= top - 0.5) return L.full; const m = Math.round(((top - soc) / 100) * cap / (w / 1000) * 60); return L.toFull(dur(m), hm(m)); }
+      if (soc <= floor + 0.5) return low();
+      const m = Math.round(((soc - floor) / 100) * cap / (-w / 1000) * 60); return L.toEmpty(dur(m), hm(m));
+    };
+    const powHtml = (w) => (isNaN(w) ? "–" : `<span style="color:${Math.abs(w) < 20 ? "inherit" : w > 0 ? C.bat : "#E8710A"}">${fmtW(w)}</span>`);
+    const powSub = (w) => (isNaN(w) ? "" : Math.abs(w) < 20 ? t.idle : w > 0 ? t.charging : t.discharging);
+    const socCol = (v) => (v >= 60 ? C.bat : v >= 30 ? C.pv : C.imp);
+    const cell = (k, v, sub, id) => `<div${id ? ` data-ent="${esc(id)}"` : ""}><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="k">${sub}</div>` : ""}</div>`;
+    const card = (cls, name, sub, soc, w, cap, lim, ids) => {
+      const cells = [];
+      if (ids.soc !== null) cells.push(cell(L.soc, isNaN(soc) ? "–" : Math.round(soc) + "%", "", ids.soc));
+      if (ids.power !== null) cells.push(cell(L.power, powHtml(w), powSub(w), ids.power));
+      if (cap > 0) cells.push(cell(L.cap, fmtN(cap, 1) + " kWh", "", null));
+      if (!isNaN(lim)) cells.push(cell(L.limit, fmtW(lim), "", ids.limit));
+      const tl = ids.power !== null ? timeLeft(soc, w, cap) : "";
+      return `<div class="bc ${cls}"><div class="bh"><b>${esc(name)}</b><span class="m">${esc(sub)}</span></div><div class="bv">${cells.join("")}</div>${isNaN(soc) ? "" : `<div class="bar"><span style="width:${Math.max(0, Math.min(100, soc))}%;background:${socCol(soc)}"></span></div>`}${tl ? `<div class="tl">${L.left}: ${esc(tl)}</div>` : ""}</div>`;
+    };
+    const rows = bats.map((b, i) => {
+      const fn = st[b.soc]?.attributes?.friendly_name || st[b.limit]?.attributes?.friendly_name || "";
+      const ids = { soc: b.soc && st[b.soc] ? b.soc : null, power: b.power && st[b.power] ? b.power : null, limit: b.limit || null };
+      return card("", L.n(i + 1), fn, num(b.soc), this._wOf(b.power, b.invert, b.voltage), +b.capacity_kwh || 0, this._wOf(b.limit, false, b.voltage), ids);
+    });
+    const capT = bats.reduce((a, b) => a + (+b.capacity_kwh || 0), 0);
+    const allCap = bats.every((b) => +b.capacity_kwh > 0);
+    const anyPow = bats.some((b) => b.power && st[b.power]), anySoc = bats.some((b) => b.soc && st[b.soc]);
+    const total = card("tot", L.total, "", this._socAll(), this._sumAll("power", true), allCap ? capT : 0, this._sumAll("limit", false), { soc: anySoc ? "" : null, power: anyPow ? "" : null, limit: null });
+    host.innerHTML = `<div class="bhd"><b>${L.title(bats.length)}</b><button class="btn" id="bclose">✕ ${L.close}</button></div><div class="bl">${total}${rows.join("")}</div><div class="m" style="margin-top:12px;font-size:12px;color:var(--secondary-text-color)">${L.hint}</div>`;
   }
 
   _closeSettings() { const d = this.shadowRoot.getElementById("dlg"); if (d) d.style.display = "none"; }

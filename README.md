@@ -26,6 +26,9 @@ PV model runs locally inside Home Assistant.
   (solis_modbus), Deye / Sunsynk (solarman), GoodWe, SolaX and Victron in amperes —
   the power is turned into A with the battery voltage sensor (found automatically).
   Growatt (limit in %) and SolisCloud (no charge-limit number) are not supported yet.
+* **Each battery on its own**: with more batteries, tap the Battery tile ("3 batteries ›")
+  for a page with every battery's charge, charging / discharging power and time left
+  until full or empty. Only values your system reports are shown.
 * **Detect again after adding devices**: ⚙ Settings → 🔋 Battery → "Detect again
   (new devices)" (also in the integration's options) fills only what is empty and
   adds the batteries of new inverters; what you set stays.

@@ -28,6 +28,9 @@ Home Assistant.
   (solis_modbus), Deye / Sunsynk (solarman), GoodWe, SolaX și Victron în amperi —
   puterea se transformă în A cu senzorul de tensiune a bateriei (găsit automat).
   Growatt (limita în %) și SolisCloud (fără limită de încărcare) nu sunt încă suportate.
+* **Fiecare baterie în parte**: cu mai multe baterii, apeși cartela Baterie („3 baterii ›”)
+  și vezi pentru fiecare baterie încărcarea, puterea de încărcare / descărcare și timpul
+  rămas până la plin sau până la descărcare. Apar doar valorile pe care le dă sistemul tău.
 * **Detectează din nou după ce adaugi dispozitive**: ⚙ Setări → 🔋 Baterie →
   „Detectează din nou (dispozitive noi)” (și în opțiunile integrării) completează doar
   ce e gol și adaugă bateriile invertoarelor noi; ce ai setat rămâne.
