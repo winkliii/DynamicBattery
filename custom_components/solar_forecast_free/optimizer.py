@@ -52,6 +52,7 @@ from .const import (
     CONF_EXPORT_INVERT,
     CONF_EXPORT_LIMIT_KW,
     CONF_EXTRA_BATTERIES,
+    CONF_EXTRA_INVERTERS,
     CONF_EXTRA_LOADS,
     CONF_FC_SOURCE,
     CONF_HOUSE_ENTITY,
@@ -67,6 +68,7 @@ from .const import (
     CONF_NOTIFY_RECOMMEND,
     CONF_PRICE,
     CONF_PRICE_ENTITY,
+    CONF_PV_ENERGY_ENTITY,
     CONF_PV_LIMIT_ENTITY,
     CONF_PV_POWER_ENTITY,
     CONF_RESERVE_HOURS,
@@ -437,10 +439,42 @@ class BatteryOptimizer:
         car = power_w(st(self.car_entity() or "")) or 0.0
         return max(load - max(car, 0.0), 0.0)
 
+    def inverters(self) -> list[dict[str, str]]:
+        """Every inverter's solar power (and today's yield): the first one, then the others."""
+        c = self.cfg
+        out: list[dict[str, str]] = []
+        if c.get(CONF_PV_POWER_ENTITY):
+            out.append(
+                {
+                    "pv": c[CONF_PV_POWER_ENTITY],
+                    "energy": c.get(CONF_PV_ENERGY_ENTITY) or "",
+                    "name": "",
+                }
+            )
+        for item in c.get(CONF_EXTRA_INVERTERS) or []:
+            if (
+                isinstance(item, dict)
+                and item.get("pv")
+                and item["pv"] not in {i["pv"] for i in out}
+            ):
+                out.append(
+                    {
+                        "pv": str(item["pv"]),
+                        "energy": str(item.get("energy") or ""),
+                        "name": str(item.get("name") or ""),
+                    }
+                )
+        return out
+
     def pv_w(self) -> float | None:
-        """Solar production now, if a PV power entity is set."""
-        entity_id = self.cfg.get(CONF_PV_POWER_ENTITY)
-        return power_w(self.hass.states.get(entity_id)) if entity_id else None
+        """Solar production now (all inverters), if a PV power entity is set."""
+        total, seen = 0.0, False
+        for inv in self.inverters():
+            w = power_w(self.hass.states.get(inv["pv"]))
+            if w is not None:
+                total += w
+                seen = True
+        return total if seen else None
 
     def car_entity(self) -> str | None:
         """The car's power: the separate smart meter if ticked, else the charger."""
@@ -1033,7 +1067,7 @@ class BatteryOptimizer:
         export_limit = c.get(CONF_EXPORT_LIMIT_KW)
         return gain_power_w(
             self.enabled,
-            power_w(st(c.get(CONF_PV_POWER_ENTITY) or "")),
+            self.pv_w(),
             power_w(st(c.get(CONF_LOAD_ENTITY) or "")),
             self.battery_power_now(),
             float(inverter) * 1000 if inverter else None,
@@ -1061,7 +1095,7 @@ class BatteryOptimizer:
         battery = self.battery_power_now()
         if export is None or battery is None:
             return None
-        pv = power_w(st(c.get(CONF_PV_POWER_ENTITY) or "")) if c.get(CONF_PV_POWER_ENTITY) else None
+        pv = self.pv_w()
         sun = st("sun.sun")
         no_pv = (pv is not None and pv < SIGN_PV_W) or (
             pv is None and sun is not None and (sun.attributes.get("elevation") or 0) < -3
@@ -1178,6 +1212,7 @@ class BatteryOptimizer:
             "car_entity": self.car_entity(),
             "extra_load_entities": list(c.get(CONF_EXTRA_LOADS) or []),
             "pv_entity": c.get(CONF_PV_POWER_ENTITY),
+            "inverters": self.inverters(),
             "price_entity": c.get(CONF_PRICE_ENTITY),
             "price": self.price(),
             "max_charge_w": self.max_charge_w,

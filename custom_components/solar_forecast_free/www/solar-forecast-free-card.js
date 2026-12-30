@@ -24,6 +24,8 @@ const TXT = {
     setTitle: "Setări optimizare", expThr: "Prag injecție (când optimizarea e pornită)", expThrD: "cât lași să plece în rețea; ce trece peste merge în baterie. Pune-l sub limita de injecție a invertorului (rezervă ~2 kW). Nu e încărcarea din rețea.",
     live: (e, b, p, tgt) => `<br><span class="m">Acum: trimiți în rețea ${e}, bateria ia ${b}. Ce trece de ${p} merge în baterie → limita de încărcare ${tgt}. Se recalculează mereu după producție și prognoză; dacă prognoza nu mai ajunge să umple bateria, trece pe încărcare la maxim.</span>`,
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
+    pv: { title: "Producție solară", today: "azi", fcNow: "prognoză acum", more: (n) => `${n} invertoare ›`, page: (n) => `Invertoarele (${n})`, all: "Toate invertoarele", n: (i) => `Invertorul ${i}`, power: "Putere acum", yield: "Produs azi", share: "Din total", of: (k) => `din ${k} kW`, none: "nu produce acum", hint: "Arăt doar ce dă fiecare invertor; o valoare lipsă înseamnă că invertorul n-o trimite." },
+    srcActive: "folosită", srcTitle: "Surse de prognoză",
     bl: { title: (n) => `Bateriile (${n})`, n: (i) => `Baterie ${i}`, soc: "Încărcare", power: "Putere", left: "Timp rămas", toFull: (d, h) => `${d} până la plin (~${h})`, toEmpty: (d, h) => `${d} până la descărcare (~${h})`, idle: "în repaus — nu se schimbă", full: "plină", empty: "descărcată", reserve: (p) => `la rezervă (${p}%) — nu se mai descarcă`, cap: "Capacitate", limit: "Limită încărcare", total: "Toate bateriile", more: (n) => `${n} baterii ›`, close: "Închide", hint: "Arăt doar ce dă sistemul tău: o valoare lipsă înseamnă că invertorul n-o trimite.", noCap: "fără capacitate setată — nu pot socoti timpul", noPow: "fără senzor de putere" },
     full: "plină", fullIn: (d, h) => `plină în ${d} (~${h})`, fullFc: (h) => `plină ~${h} (prognoză)`,
     socBackup: "Rezervă pentru backup", socBackupD: "nu se descarcă sub ea cât e rețea (invertor)",
@@ -117,7 +119,10 @@ const TXT = {
       house_meter_entity: ["Contorul casei", "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”."],
       pv_limit_entity: ["Limita de producție (pentru verificare)", "Number-ul cu limita de putere a invertorului, ex. Huawei Power derating."],
       extra_load_entities: ["Alți consumatori mari (opțional)", "Pompa de căldură, piscina, boilerul…: puterea lor de acum intră la consum până la apus, ca mașina."],
-      pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor."],
+      pv_power_entity: ["Puterea PV (pentru câștig)", "Puterea panourilor (invertorul 1)."],
+      pv_energy_entity: ["Producția de azi (invertorul 1)", "Energia produsă azi, kWh — pentru rubrica Producție solară (opțional)."],
+      extra_inverters: ["☀ Alte invertoare", "Invertorul 1 = câmpurile de mai sus. Cu mai multe invertoare, adaugă aici puterea PV a fiecăruia („Detectează” le găsește); producția se adună, iar pe pagină apasă Producție solară ca să le vezi pe fiecare."],
+      xi: { n: "Invertorul {n}", pv: "Puterea PV", energy: "Producția de azi (opțional)", name: "Nume (opțional)", del: "✕ Scoate", add: "＋ Adaugă un invertor" },
       house_load_entity: ["Consumul casei (pentru câștig)", "Puterea consumată de casă."],
       price_entity: ["Prețul energiei injectate (entitate)", "Opțional, ex. input_number cu lei/kWh."],
       price: ["Prețul energiei injectate", "Folosit dacă nu alegi o entitate."],
@@ -148,6 +153,8 @@ const TXT = {
     setTitle: "Optimisation settings", expThr: "Export threshold (when the optimisation is on)", expThrD: "how much you let go to the grid; anything above goes into the battery. Keep it below the inverter's export limit (~2 kW margin). Not grid charging.",
     live: (e, b, p, tgt) => `<br><span class="m">Now: exporting ${e}, the battery takes ${b}. Anything above ${p} goes into the battery → charge limit ${tgt}. Recalculated all the time from production and the forecast; if the forecast can no longer fill the battery, it charges at full power.</span>`,
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
+    pv: { title: "Solar production", today: "today", fcNow: "forecast now", more: (n) => `${n} inverters ›`, page: (n) => `Inverters (${n})`, all: "All inverters", n: (i) => `Inverter ${i}`, power: "Power now", yield: "Produced today", share: "Of the total", of: (k) => `of ${k} kW`, none: "not producing now", hint: "Only what each inverter reports is shown; a missing value means the inverter does not send it." },
+    srcActive: "in use", srcTitle: "Forecast sources",
     bl: { title: (n) => `Batteries (${n})`, n: (i) => `Battery ${i}`, soc: "Charge", power: "Power", left: "Time left", toFull: (d, h) => `${d} until full (~${h})`, toEmpty: (d, h) => `${d} until empty (~${h})`, idle: "idle — not changing", full: "full", empty: "empty", reserve: (p) => `at the reserve (${p}%) — no more discharging`, cap: "Capacity", limit: "Charge limit", total: "All batteries", more: (n) => `${n} batteries ›`, close: "Close", hint: "Only what your system provides is shown: a missing value means the inverter does not report it.", noCap: "no capacity set — cannot work out the time", noPow: "no power sensor" },
     full: "full", fullIn: (d, h) => `full in ${d} (~${h})`, fullFc: (h) => `full ~${h} (forecast)`,
     socBackup: "Backup reserve", socBackupD: "not discharged below this while the grid is up (inverter)",
@@ -241,7 +248,10 @@ const TXT = {
       house_meter_entity: ["House meter", "Power measured on the house alone (without the car). Used by \"Battery covers only the house\"."],
       pv_limit_entity: ["Production limit (for the check)", "The number with the inverter power limit, e.g. Huawei Power derating."],
       extra_load_entities: ["Other big loads (optional)", "Heat pump, pool, water heater…: their power now counts as consumption until sunset, like the car."],
-      pv_power_entity: ["PV power (for the gain)", "Power of the panels."],
+      pv_power_entity: ["PV power (for the gain)", "Power of the panels (inverter 1)."],
+      pv_energy_entity: ["Yield today (inverter 1)", "Energy produced today, kWh — for the Solar production row (optional)."],
+      extra_inverters: ["☀ Other inverters", "Inverter 1 = the fields above. With more inverters, add each one's PV power here (\"Detect\" finds them); production is summed, and on the page tap Solar production to see each one."],
+      xi: { n: "Inverter {n}", pv: "PV power", energy: "Yield today (optional)", name: "Name (optional)", del: "✕ Remove", add: "＋ Add an inverter" },
       house_load_entity: ["House consumption (for the gain)", "Power used by the house."],
       price_entity: ["Export price (entity)", "Optional, e.g. an input_number per kWh."],
       price: ["Export price", "Used when no entity is chosen."],
@@ -287,6 +297,8 @@ const FIELDS = [
   ["par", "notify_recommendation", { boolean: {} }, true],
   ["par", "approve_notify", { select: { multiple: true, mode: "list", options: [] } }, []],
   ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
+  ["gain", "pv_energy_entity", { entity: { domain: "sensor", device_class: "energy" } }],
+  ["gain", "extra_inverters", { custom: "inverters" }],
   ["gain", "house_load_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "export_limit_kw", { number: { min: 0, max: 10000, step: 0.1, mode: "box", unit_of_measurement: "kW" } }],
   ["gain", "price_entity", { entity: { domain: ["input_number", "sensor", "number"] } }],
@@ -349,6 +361,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
+.pvt{margin-bottom:10px}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
 .xb{border:1px solid var(--divider-color);border-radius:10px;padding:4px 10px;margin:8px 0}.xbh{display:flex;justify-content:space-between;align-items:center;margin-top:6px}.fld{margin:10px 0}.fld .m{margin-top:2px}.fld input[type=text],.fld input[type=number]{width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--primary-text-color);font-size:15px}
 .act{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;position:sticky;bottom:0;background:var(--card-background-color,#fff);padding-top:10px}
@@ -416,6 +429,8 @@ class SolarForecastFreeCard extends HTMLElement {
     this._max = b.max_charge_w || 7500;
     this._cap = +b.capacity_kwh || +(e.settings?.capacity_kwh) || 20;
     this._bats = Array.isArray(b.batteries) ? b.batteries : [];
+    this._invs = (Array.isArray(b.inverters) ? b.inverters : []).filter((i) => i && i.pv);
+    this._invKw = +(e.forecast?.inverter_kw) || 0;
     this._E.full = ent.battery_full_at;
     const ss = b.soc_settings || {};
     this._E.sbk = ss.backup?.entity_id; this._E.smn = ss.min?.entity_id; this._E.smx = ss.max?.entity_id;
@@ -448,8 +463,9 @@ class SolarForecastFreeCard extends HTMLElement {
 <ha-card>${head}
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
 <div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div>
+<div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
-<div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div></div></ha-card>
+<div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
 <ha-card><div class="hd" style="margin-bottom:12px"><span class="h"><ha-icon icon="mdi:cash-plus"></ha-icon>${t.gainTitle}</span><span class="m">${t.estimated}</span></div>
 <div class="gain">${gc("ga", "gd", "gdl", t.today)}${gc("gm", "gm", "gml", t.month)}${gc("gt", "gt", "gtl", t.total)}</div>
 <div class="ch" id="ch"></div><div class="ax m"><span id="ax0"></span><span>${t.chart}</span><span>${t.now}</span></div></ha-card>
@@ -532,6 +548,11 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (ent) { this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: ent.dataset.ent }, bubbles: true, composed: true })); return; }
     if (has("bdlgin")) return;
     if (this._multi() && p.find((n) => n.dataset && (n.dataset.k === "soc" || n.dataset.k === "bp"))) { this._openBats(); return; }
+    if (p.find((n) => n.dataset && n.dataset.k === "pvrow")) {
+      if (this._invs.length > 1) this._openBats("inv");
+      else if (this._invs[0]) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._invs[0].pv }, bubbles: true, composed: true }));
+      return;
+    }
     if (p.find((n) => n.id === "dlgin")) return;
     const stp = p.find((n) => n.dataset && n.dataset.step);
     if (stp) { this._step(stp.dataset.step, +stp.dataset.d); return; }
@@ -599,6 +620,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       else if (nb) nb.remove();
     }
     if (this._bopen) this._renderBats();
+    this._updPv($);
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -860,7 +882,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       const res = await this._hass.callWS({ type: "solar_forecast_free/detect" });
       const found = res.found || {}, added = [];
       Object.entries(found).forEach(([k, v]) => {
-        if (k === "extra_batteries" || k.endsWith("_invert") || !t.f[k]) return;
+        if (k === "extra_batteries" || k === "extra_inverters" || k.endsWith("_invert") || !t.f[k]) return;
         if (empty(F[k]) && !empty(v)) { F[k] = v; added.push(t.f[k][0]); if (res.why?.[k]) this._why[k] = res.why[k]; }
       });
       if (!Array.isArray(F.extra_batteries)) F.extra_batteries = [];
@@ -870,6 +892,11 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         news.unshift({ limit: found.charge_limit_entity, soc: found.battery_soc_entity || "", power: found.battery_power_entity || "", invert: !!found.battery_power_invert, capacity_kwh: found.capacity_kwh || "", discharge: found.discharge_limit_entity || "", voltage: found.battery_voltage_entity || "" });
       }
       news.forEach((b) => { F.extra_batteries.push({ ...b }); added.push(`${t.batteryOf} ${name(b.limit)}`); });
+      if (!Array.isArray(F.extra_inverters)) F.extra_inverters = [];
+      const pvUsed = new Set([F.pv_power_entity, ...F.extra_inverters.map((i) => i.pv)]);
+      const invNew = (found.extra_inverters || []).filter((i) => i.pv && !pvUsed.has(i.pv));
+      if (found.pv_power_entity && F.pv_power_entity && !pvUsed.has(found.pv_power_entity)) invNew.unshift({ pv: found.pv_power_entity, energy: found.pv_energy_entity || "", name: "" });
+      invNew.forEach((i) => { F.extra_inverters.push({ ...i }); added.push(i.name || name(i.pv)); });
       this._alt = res.alternatives || {};
       m.innerHTML = esc(added.length ? t.newFound(added.join(", ")) : t.newNone) + ` <a href="#" id="dreplace">${esc(t.replaceAll)}</a>`;
       m.querySelector("#dreplace").addEventListener("click", (ev) => {
@@ -904,6 +931,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         if (!svc.length) { host.innerHTML = `<div class="m">${esc(t.f[key][0])}: ${esc(t.f.apNoPhones)}</div>`; return; }
       }
       if (selector.custom === "batteries") { this._renderBatteries(host); return; }
+      if (selector.custom === "inverters") { this._renderInverters(host); return; }
       const [label, help0] = t.f[key] || [key, ""];
       const help = help0 + (this._why[key] ? ` 🔍 ${this._why[key]}` : "");
       if (haOk) {
@@ -947,6 +975,41 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
         host.appendChild(d);
       }
     });
+  }
+
+  _renderInverters(host) {
+    const t = this._t, X = t.f.xi, haOk = this._haOk;
+    if (!Array.isArray(this._form.extra_inverters)) this._form.extra_inverters = [];
+    const list = this._form.extra_inverters;
+    const [label, help0] = t.f.extra_inverters;
+    const help = help0 + (this._why.extra_inverters ? ` 🔍 ${this._why.extra_inverters}` : "");
+    host.innerHTML = `<div class="chkbox"><b>${esc(label)}</b><div class="m" style="margin:4px 0 6px">${esc(help)}</div><div class="xbl"></div><button class="btn" type="button" data-iadd>${esc(X.add)}</button></div>`;
+    const box = host.querySelector(".xbl");
+    const SEL = { pv: { entity: { domain: "sensor", device_class: "power" } }, energy: { entity: { domain: "sensor", device_class: "energy" } }, name: { text: {} } };
+    list.forEach((item, i) => {
+      const row = document.createElement("div");
+      row.className = "xb";
+      row.innerHTML = `<div class="xbh"><b>${esc(X.n.replace("{n}", i + 2))}</b><button class="btn" type="button">${esc(X.del)}</button></div>`;
+      row.querySelector("button").addEventListener("click", () => { list.splice(i, 1); this._renderInverters(host); });
+      Object.keys(SEL).forEach((k) => {
+        const f = document.createElement("div");
+        f.className = "fld";
+        if (haOk) {
+          const el = document.createElement("ha-selector");
+          el.hass = this._hass; el.selector = SEL[k]; el.label = X[k]; el.required = false;
+          el.value = item[k] === "" || item[k] === undefined ? undefined : item[k];
+          el.addEventListener("value-changed", (e) => { item[k] = e.detail.value ?? ""; });
+          f.appendChild(el);
+        } else {
+          f.innerHTML = `<label>${esc(X[k])}</label> <input type="text" value="${esc(item[k] ?? "")}">`;
+          const inp = f.querySelector("input");
+          inp.addEventListener("change", () => { item[k] = inp.value.trim(); });
+        }
+        row.appendChild(f);
+      });
+      box.appendChild(row);
+    });
+    host.querySelector("[data-iadd]").addEventListener("click", () => { list.push({ pv: "", energy: "", name: "" }); this._renderInverters(host); });
   }
 
   _renderBatteries(host) {
@@ -994,11 +1057,58 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     host.querySelector("[data-xadd]").addEventListener("click", () => { list.push({ limit: "", soc: "", power: "", invert: !!this._form.battery_power_invert, capacity_kwh: "", discharge: "", voltage: "" }); this._renderBatteries(host); });
   }
 
-  _openBats() { this._bopen = true; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = ""; this._renderBats(); }
+  _pvOf(i) { return this._wOf(i.pv, false, null); }
+  _kwhOf(id) {
+    const s = id ? this._hass.states[id] : undefined; if (!s) return NaN;
+    let v = parseFloat(s.state); if (isNaN(v)) return NaN;
+    const u = String(s.attributes.unit_of_measurement || "kWh").toLowerCase();
+    return u === "wh" ? v / 1000 : u === "mwh" ? v * 1000 : v;
+  }
+  _updPv($) {
+    const t = this._t, L = t.pv, row = $("pvv")?.closest(".pvt");
+    if (!row) return;
+    const invs = this._invs || [];
+    row.style.display = invs.length ? "" : "none";
+    if (!invs.length) return;
+    let w = 0, ws = false, e = 0, es = false;
+    invs.forEach((i) => { const a = this._pvOf(i); if (!isNaN(a)) { w += Math.max(a, 0); ws = true; } const b = this._kwhOf(i.energy); if (!isNaN(b)) { e += b; es = true; } });
+    $("pvv").textContent = ws ? fmtW(w) : "–";
+    const fnow = this._wOf(this._entry?.entities?.power_now, false, null);
+    $("pvs").textContent = [es ? `${L.today} ${fmtN(e, 1)} kWh` : "", !isNaN(fnow) ? `${L.fcNow} ${fmtW(fnow)}` : "", this._invKw ? L.of(fmtN(this._invKw, 1)) : ""].filter(Boolean).join(" · ");
+    $("pvb").style.width = this._invKw && ws ? Math.max(0, Math.min(100, w / (this._invKw * 10))) + "%" : "0%";
+    $("pvb").style.background = C.pv;
+    $("pvn").textContent = invs.length > 1 ? L.more(invs.length) : "";
+    // forecast sources: one under the other, the one in use marked
+    const box = $("fcsrc");
+    if (box) {
+      const srcs = (this._entry?.forecast?.sources || []).filter((x) => x && x.today_kwh !== undefined && x.today_kwh !== null);
+      const act = this._entry?.settings?.forecast_source || "internal";
+      box.innerHTML = srcs.length > 1 ? srcs.map((x) => `<div class="src${x.key === act ? " on" : ""}"><span>${esc(x.name)}${x.key === act ? `<span class="tag">● ${t.srcActive}</span>` : ""}</span><b>${fmtN(+x.today_kwh, 1)} kWh</b></div>`).join("") : "";
+    }
+  }
+
+  _openBats(mode) { this._bmode = mode === "inv" ? "inv" : "bat"; this._bopen = true; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = ""; this._renderBats(); }
   _closeBats() { this._bopen = false; const d = this.shadowRoot.getElementById("bdlg"); if (d) d.style.display = "none"; }
+
+  _renderInvs(host) {
+    const t = this._t, L = t.pv, st = this._hass.states, invs = this._invs || [];
+    const vals = invs.map((i) => ({ i, w: this._pvOf(i), e: this._kwhOf(i.energy) }));
+    const tw = vals.reduce((a, v) => a + (isNaN(v.w) ? 0 : Math.max(v.w, 0)), 0);
+    const te = vals.some((v) => !isNaN(v.e)) ? vals.reduce((a, v) => a + (isNaN(v.e) ? 0 : v.e), 0) : NaN;
+    const cell = (k, v, id) => `<div${id ? ` data-ent="${esc(id)}"` : ""}><div class="k">${k}</div><div class="v">${v}</div></div>`;
+    const card = (cls, name, sub, w, e, share, ids) => {
+      const cells = [cell(L.power, isNaN(w) ? "–" : `<span style="color:${w > 20 ? C.pv : "inherit"}">${fmtW(Math.max(w, 0))}</span>`, ids.pv)];
+      if (!isNaN(e)) cells.push(cell(L.yield, fmtN(e, 1) + " kWh", ids.energy));
+      if (share !== null) cells.push(cell(L.share, isNaN(share) ? "–" : Math.round(share) + "%", null));
+      return `<div class="bc ${cls}"><div class="bh"><b>${esc(name)}</b><span class="m">${esc(sub)}</span></div><div class="bv">${cells.join("")}</div>${share !== null && !isNaN(share) ? `<div class="bar"><span style="width:${Math.max(0, Math.min(100, share))}%;background:${C.pv}"></span></div>` : ""}${!isNaN(w) && w <= 20 ? `<div class="tl">${L.none}</div>` : ""}</div>`;
+    };
+    const rows = vals.map((v, n) => card("", v.i.name || L.n(n + 1), st[v.i.pv]?.attributes?.friendly_name || "", v.w, v.e, tw > 0 && !isNaN(v.w) ? (Math.max(v.w, 0) / tw) * 100 : NaN, { pv: v.i.pv, energy: v.i.energy }));
+    host.innerHTML = `<div class="bhd"><b>${L.page(invs.length)}</b><button class="btn" id="bclose">✕ ${t.bl.close}</button></div><div class="bl">${card("tot", L.all, "", tw, te, null, {})}${rows.join("")}</div><div class="m" style="margin-top:12px;font-size:12px;color:var(--secondary-text-color)">${L.hint}</div>`;
+  }
 
   _renderBats() {
     const host = this.shadowRoot.getElementById("bdlgin"); if (!host || !this._hass) return;
+    if (this._bmode === "inv") { this._renderInvs(host); return; }
     const t = this._t, L = t.bl, st = this._hass.states, bats = this._bats || [];
     const num = (id) => { const v = parseFloat(st[id]?.state); return isNaN(v) ? NaN : v; };
     const top = this._E?.smx && !isNaN(this._v("smx")) ? this._v("smx") : 100;
@@ -1047,6 +1157,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     msgEl.textContent = t.saving;
     const settings = {};
     Object.entries(this._form || {}).forEach(([k, v]) => { if (v !== "" && v !== null && v !== undefined) settings[k] = v; });
+    if (Array.isArray(settings.extra_inverters)) settings.extra_inverters = settings.extra_inverters.filter((i) => i && i.pv).map((i) => Object.fromEntries(Object.entries(i).filter(([, v]) => v !== "" && v !== null && v !== undefined)));
     if (Array.isArray(settings.extra_batteries)) settings.extra_batteries = settings.extra_batteries.filter((b) => b && b.limit).map((b) => Object.fromEntries(Object.entries(b).filter(([, v]) => v !== "" && v !== null && v !== undefined)));
     try {
       if (this._fcDirty && this._fc?.planes) {

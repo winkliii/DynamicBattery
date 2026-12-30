@@ -201,9 +201,14 @@ def _huawei_three(
             f"sensor.batteries_rated_capacity{suf}": ("Wh", "energy", bat, str(5000 * n)),
             f"sensor.battery_1_state_of_capacity{suf}": ("%", "battery", pack, "50"),
             f"sensor.battery_1_charge_discharge_power{suf}": ("W", "power", pack, "100"),
+            f"sensor.inverter_input_power{suf}": ("W", "power", inv, str(1000 * n)),
+            f"sensor.inverter_daily_yield{suf}": ("kWh", "energy", inv, str(2 * n)),
+            f"sensor.inverter_pv_1_power{suf}": ("W", "power", inv, "500"),
         }
         if n not in batteries:
-            keep = ("power_derating",) + (("maximum_charging_power",) if bare_limit else ())
+            keep = ("power_derating", "input_power", "daily_yield") + (
+                ("maximum_charging_power",) if bare_limit else ()
+            )
             rows = {k: v for k, v in rows.items() if any(w in k for w in keep)}
         for eid, (unit, dc, device, value) in rows.items():
             reg.async_get_or_create(
@@ -449,3 +454,50 @@ async def test_detect_again_adds_only_what_is_new(hass: HomeAssistant) -> None:
         "number.inverter_maximum_charging_power"
     ]
     assert "battery_soc_entity" not in new  # it belongs to inverter 1, not to the one set
+
+
+@pytest.mark.parametrize("devices", [True, False])
+async def test_detects_every_inverters_solar_power(hass: HomeAssistant, devices) -> None:
+    """Three inverters (one without a battery): one solar power + yield each, hub left out."""
+    from custom_components.solar_forecast_free.detect import detect_entities
+
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    _huawei_three(hass, entry, devices, batteries=(1, 2))
+    reg = er.async_get(hass)
+    reg.async_get_or_create(
+        "sensor", "huawei_solar", "emma_pv", suggested_object_id="emma_pv_power", config_entry=entry
+    )
+    hass.states.async_set(
+        "sensor.emma_pv_power", "6000", {"unit_of_measurement": "W", "device_class": "power"}
+    )
+    await hass.async_block_till_done()
+    found = detect_entities(hass)["found"]
+    assert found["pv_power_entity"] == "sensor.inverter_input_power"
+    assert found["pv_energy_entity"] == "sensor.inverter_daily_yield"
+    assert [i["pv"] for i in found["extra_inverters"]] == [
+        "sensor.inverter_input_power_2",
+        "sensor.inverter_input_power_3",
+    ]
+    assert found["extra_inverters"][1]["energy"] == "sensor.inverter_daily_yield_3"
+
+
+async def test_merge_adds_new_inverters_only() -> None:
+    from custom_components.solar_forecast_free.detect import merge_new
+
+    current = {
+        "pv_power_entity": "sensor.a",
+        "extra_inverters": [{"pv": "sensor.b", "energy": "", "name": ""}],
+    }
+    found = {
+        "pv_power_entity": "sensor.a",
+        "pv_energy_entity": "sensor.a_yield",
+        "extra_inverters": [
+            {"pv": "sensor.b", "energy": "x", "name": ""},
+            {"pv": "sensor.c", "energy": "", "name": "Inv 3"},
+        ],
+    }
+    new, added = merge_new(current, found)
+    assert [i["pv"] for i in new["extra_inverters"]] == ["sensor.b", "sensor.c"]
+    assert new["pv_energy_entity"] == "sensor.a_yield"
+    assert "inverter Inv 3" in added

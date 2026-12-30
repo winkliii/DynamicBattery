@@ -26,10 +26,13 @@ from .const import (
     CONF_EXPORT_ENTITY,
     CONF_EXPORT_INVERT,
     CONF_EXTRA_BATTERIES,
+    CONF_EXTRA_INVERTERS,
     CONF_EXTRA_LOADS,
     CONF_MAX_SOC_ENTITY,
     CONF_MIN_SOC_ENTITY,
+    CONF_PV_ENERGY_ENTITY,
     CONF_PV_LIMIT_ENTITY,
+    CONF_PV_POWER_ENTITY,
     DOMAIN,
 )
 
@@ -597,6 +600,139 @@ def _kwh(hass: HomeAssistant, entity_id: str | None) -> float | None:
     return round(value, 2) if 0.5 <= value <= 2000 else None
 
 
+PV_POWER_WORDS = (
+    "input_power",
+    "pv_power",
+    "pv_input_power",
+    "pv_total_power",
+    "total_pv_power",
+    "pv_power_total",
+    "total_dc_power",
+    "dc_power",
+    "solar_power",
+    "photovoltaic_power",
+)
+PV_ENERGY_WORDS = (
+    "daily_yield",
+    "yield_today",
+    "today_yield",
+    "daily_pv",
+    "pv_today",
+    "today_pv",
+    "pv_energy_today",
+    "energy_today",
+    "today_energy",
+    "daily_energy",
+    "daily_production",
+    "production_today",
+)
+PV_BAD = (
+    "batter",
+    "grid",
+    "load",
+    "export",
+    "import",
+    "meter",
+    "limit",
+    "derating",
+    "rated",
+    "max",
+    "peak",
+    "forecast",
+    "string",
+    "mppt",
+    "consum",
+    "feed",
+    "charg",
+    "_ac_",
+)
+
+
+def _pv_ranked(
+    cands: list[_Candidate], inv: str | None, energy: bool
+) -> list[tuple[_Candidate, str]]:
+    scored = []
+    words = PV_ENERGY_WORDS if energy else PV_POWER_WORDS
+    for c in cands:
+        if not c.entity_id.startswith("sensor."):
+            continue
+        if energy and c.unit not in ("wh", "kwh"):
+            continue
+        if not energy and c.unit not in POWER_UNITS:
+            continue
+        if not _has(c, *words):
+            continue
+        if _has(c, *PV_BAD) or re.search(r"pv_?\d", c.text):
+            continue
+        if energy and _has(c, "total", "month", "year", "lifetime"):
+            continue
+        s, why = _bonus(c, inv)
+        s += 4
+        why.insert(0, "solar yield today" if energy else "solar (PV) power")
+        if _has(c, "pv", "solar", "yield", "input"):
+            s += 1
+        if _has(c, *HUB_WORDS):
+            s -= 3
+        scored.append((s, c, ", ".join(why)))
+    return _ranked(scored, 4)
+
+
+def _inverters(
+    hass: HomeAssistant, cands: list[_Candidate], inv: str | None, main_device: str | None
+) -> list[dict[str, str]]:
+    """One {pv, energy, name, device} per inverter that reports its solar power.
+
+    The main inverter (the one with the charge limit) first. Meters and hubs that
+    sum all inverters (EMMA, SmartLogger) are left out when there are inverters.
+    """
+    devices = dr.async_get(hass)
+    power = _pv_ranked(cands, inv, False)
+    energy = _pv_ranked(cands, inv, True)
+    if not power:
+        return []
+    # each inverter = the device that holds a solar power sensor (inverters may hang
+    # from each other, so the device itself, not the top one)
+    pv_devs = {c.device for c, _ in power if c.device}
+
+    def up(dev: str | None) -> str | None:
+        seen: set[str] = set()
+        while dev and dev not in pv_devs and dev not in seen:
+            seen.add(dev)
+            d = devices.async_get(dev)
+            dev = d.via_device_id if d else None
+        return dev if dev in pv_devs else None
+
+    def key(c: _Candidate) -> str:
+        return up(c.device) or ("#" + _suffix(c.entity_id))
+
+    def name(k: str) -> str:
+        d = devices.async_get(k) if not k.startswith("#") else None
+        return (d.name_by_user or d.name or "") if d else ""
+
+    out: dict[str, dict[str, Any]] = {}
+    for c, why in power:
+        k = key(c)
+        if k not in out:
+            out[k] = {
+                "pv": c.entity_id,
+                "energy": "",
+                "name": name(k),
+                "why": why,
+                "hub": _has(c, *HUB_WORDS),
+                "k": k,
+            }
+    for c, _ in energy:
+        k = key(c)
+        if k in out and not out[k]["energy"]:
+            out[k]["energy"] = c.entity_id
+    items = list(out.values())
+    if len(items) > 1:
+        items = [i for i in items if not i["hub"]] or items
+    main_k = up(main_device) if main_device else None
+    items.sort(key=lambda i: 0 if main_k and i["k"] == main_k else 1)
+    return [{k: v for k, v in i.items() if k not in ("hub", "k")} for i in items]
+
+
 def _multi(
     hass: HomeAssistant, cands: list[_Candidate], found: dict[str, Any], why: dict[str, str]
 ) -> None:
@@ -714,6 +850,18 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
         found[CONF_BAT_VOLTAGE_ENTITY] = volt[0].entity_id
         why[CONF_BAT_VOLTAGE_ENTITY] = volt[1]
     _multi(hass, cands, found, why)
+    main_lim = next((c for c in cands if c.entity_id == found.get(CONF_BAT_LIMIT_ENTITY)), None)
+    invs = _inverters(hass, cands, inv, main_lim.device if main_lim else None)
+    if invs:
+        found[CONF_PV_POWER_ENTITY] = invs[0]["pv"]
+        why[CONF_PV_POWER_ENTITY] = invs[0]["why"]
+        if invs[0]["energy"]:
+            found[CONF_PV_ENERGY_ENTITY] = invs[0]["energy"]
+        if len(invs) > 1:
+            found[CONF_EXTRA_INVERTERS] = [
+                {"pv": i["pv"], "energy": i["energy"], "name": i["name"]} for i in invs[1:]
+            ]
+            why[CONF_EXTRA_INVERTERS] = f"{len(invs)} inverters with their own solar power"
     for key, (label, words, bad) in SOC_SETTINGS.items():
         if res := _soc_setting(cands, inv, words, bad):
             found[key] = res[0].entity_id
@@ -771,7 +919,7 @@ def merge_new(current: dict[str, Any], found: dict[str, Any]) -> tuple[dict[str,
     out: dict[str, Any] = {}
     added: list[str] = []
     for key, value in found.items():
-        if key == CONF_EXTRA_BATTERIES or key.endswith("_invert"):
+        if key in (CONF_EXTRA_BATTERIES, CONF_EXTRA_INVERTERS) or key.endswith("_invert"):
             continue
         if current.get(key) in (None, "", []) and value not in (None, "", []):
             out[key] = value
@@ -808,4 +956,21 @@ def merge_new(current: dict[str, Any], found: dict[str, Any]) -> tuple[dict[str,
     if new:
         out[CONF_EXTRA_BATTERIES] = extras + new
         added += [f"battery {b['limit']}" for b in new]
+    invs = [dict(i) for i in current.get(CONF_EXTRA_INVERTERS) or [] if isinstance(i, dict)]
+    pv_used = {current.get(CONF_PV_POWER_ENTITY), out.get(CONF_PV_POWER_ENTITY)} | {
+        i.get("pv") for i in invs
+    }
+    found_invs = list(found.get(CONF_EXTRA_INVERTERS) or [])
+    main_pv = found.get(CONF_PV_POWER_ENTITY)
+    if main_pv and main_pv not in pv_used and current.get(CONF_PV_POWER_ENTITY):
+        found_invs.insert(
+            0, {"pv": main_pv, "energy": found.get(CONF_PV_ENERGY_ENTITY, ""), "name": ""}
+        )
+        out.pop(CONF_PV_ENERGY_ENTITY, None)
+        if CONF_PV_ENERGY_ENTITY in added:
+            added.remove(CONF_PV_ENERGY_ENTITY)
+    new_invs = [i for i in found_invs if i.get("pv") and i["pv"] not in pv_used]
+    if new_invs:
+        out[CONF_EXTRA_INVERTERS] = invs + new_invs
+        added += [f"inverter {i.get('name') or i['pv']}" for i in new_invs]
     return out, added

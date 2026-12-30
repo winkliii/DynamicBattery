@@ -123,6 +123,9 @@ CONF_EXTRA_BATTERIES: Final = (
     "extra_batteries"  # [{limit, soc, power, invert, capacity_kwh, discharge}]
 )
 
+CONF_PV_ENERGY_ENTITY: Final = "pv_energy_entity"  # today's yield of the (first) inverter
+CONF_EXTRA_INVERTERS: Final = "extra_inverters"  # [{pv, energy, name}] the other inverters
+
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
 DEFAULT_SAFETY_FACTOR: Final = 1.5
@@ -170,6 +173,8 @@ BATTERY_KEYS: Final = (
     CONF_APPROVE_NOTIFY,
     CONF_EXTRA_BATTERIES,
     CONF_BAT_VOLTAGE_ENTITY,
+    CONF_PV_ENERGY_ENTITY,
+    CONF_EXTRA_INVERTERS,
 )
 
 PANEL_URL: Final = "optimizare-baterie"
