@@ -153,6 +153,7 @@ class BatteryOptimizer:
         self.forecast_threshold_kwh = float(DEFAULT_FORECAST_THRESHOLD_KWH)  # manual value
         self.auto_threshold = True
         self.house_only = False  # the battery covers only the house, not the car
+        self.house_model: dict[str, Any] | None = None
         self.discharge_normal_w: float | None = None  # discharge limit before we lowered it
         self.discharge_normal: dict[str, float] = {}  # the same, for each battery
         self.house_only_active = False
@@ -280,7 +281,7 @@ class BatteryOptimizer:
         return BatteryParams(
             max_charge_w=self.max_charge_w,
             capacity_kwh=self.capacity_kwh,
-            house_kw=float(c.get(CONF_HOUSE_KW, DEFAULT_HOUSE_KW)),
+            house_kw=self.house_kw_now(),
             safety_factor=float(c.get(CONF_SAFETY_FACTOR, DEFAULT_SAFETY_FACTOR)),
             reserve_hours=float(c.get(CONF_RESERVE_HOURS, DEFAULT_RESERVE_HOURS)),
             min_step_w=float(c.get(CONF_MIN_STEP_W, DEFAULT_MIN_STEP_W)),
@@ -289,6 +290,50 @@ class BatteryOptimizer:
             forecast_threshold_kwh=self.effective_threshold_kwh,
             **self._soc_limits(),
         )
+
+    def house_kw_fixed(self) -> float:
+        """The fixed house consumption from the settings."""
+        return float(self.cfg.get(CONF_HOUSE_KW, DEFAULT_HOUSE_KW))
+
+    def house_kw_between(self, start: Any, end: Any) -> float:
+        """Expected house consumption (kW): learned from history, else the fixed value."""
+        from .consumption import average  # noqa: PLC0415
+
+        m = self.house_model
+        v = average(m, start, end) if m and m.get("usable") else None
+        return round(v, 3) if v is not None else self.house_kw_fixed()
+
+    def house_kw_now(self) -> float:
+        """House consumption for the decision: from now until sunset (or the next 3 h)."""
+        now = dt_util.utcnow()
+        sunset = get_astral_event_date(self.hass, "sunset", dt_util.now().date())
+        end = sunset if sunset is not None and sunset > now + timedelta(minutes=30) else None
+        return self.house_kw_between(now, end or now + timedelta(hours=3))
+
+    def house_source(self) -> tuple[str | None, str | None]:
+        """The sensor to learn from and the one to subtract (the car), if any."""
+        c = self.cfg
+        if c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY):
+            return c[CONF_HOUSE_ENTITY], None
+        return c.get(CONF_LOAD_ENTITY), self.car_entity()
+
+    async def async_learn_house(self, *_: Any) -> None:
+        """Learn the house consumption from the recorder's statistics (once a day)."""
+        from .consumption import async_hourly_kw, fit  # noqa: PLC0415
+
+        entity, minus = self.house_source()
+        if not entity:
+            self.house_model = None
+            return
+        try:
+            samples = await async_hourly_kw(self.hass, entity, minus)
+            self.house_model = fit(samples, dt_util.now(), self.house_kw_fixed())
+            self.house_model["entity"] = entity
+            self.house_model["at"] = dt_util.utcnow().isoformat()
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("House consumption not learned: %s", err)
+            self.house_model = {"usable": False, "reason": "error", "error": str(err)}
+        self._notify()
 
     def _soc_limits(self) -> dict[str, float]:
         """End-of-charge and lowest usable SOC, read from the inverter settings."""
@@ -354,6 +399,12 @@ class BatteryOptimizer:
         self._unsub.append(async_track_time_interval(self.hass, self._tick_timer, interval))
         self._unsub.append(async_track_time_interval(self.hass, self._gain_timer, GAIN_TICK))
         self._unsub.append(async_track_sunset(self.hass, self._sunset))
+        self._unsub.append(
+            async_track_time_interval(self.hass, self.async_learn_house, timedelta(hours=24))
+        )
+        self.hass.async_create_background_task(
+            self.async_learn_house(), f"{DOMAIN} learn house consumption"
+        )
         self._unsub.append(self.coordinator.async_add_listener(self._notify))
         await self.async_tick()
 
@@ -819,7 +870,7 @@ class BatteryOptimizer:
                 )
                 for per, hours in data._iter(begin, day_end)  # noqa: SLF001
             ]
-            par_day = par
+            par_day = replace(par, house_kw=self.house_kw_between(begin, sunset))
             if self.auto_threshold:
                 thr = self.calc_threshold_kwh if offset == 0 else self._day_threshold(date)
                 if thr is not None:
@@ -853,7 +904,9 @@ class BatteryOptimizer:
                 }
             )
             daylight = (sunset - sunrise).total_seconds() / 3600 if sunrise is not None else 12.0
-            start_soc = next_morning_soc(res.soc_end_normal, par, 24 - daylight)
+            night_end = sunset + timedelta(hours=24 - daylight)
+            par_night = replace(par, house_kw=self.house_kw_between(sunset, night_end))
+            start_soc = next_morning_soc(res.soc_end_normal, par_night, 24 - daylight)
         gain = sum(d["gain_kwh"] for d in days)
         price = self.price()
         return {
@@ -1205,6 +1258,22 @@ class BatteryOptimizer:
             "manual_kwh": self.forecast_threshold_kwh,
         }
 
+    def _house_model_public(self) -> dict[str, Any] | None:
+        m = self.house_model
+        if not m:
+            return None
+        out = {
+            k: m.get(k)
+            for k in ("usable", "days", "mae_model", "mae_fixed", "fixed_kw", "reason", "at")
+        }
+        if m.get("usable"):
+            from .consumption import predict  # noqa: PLC0415
+
+            now = dt_util.now().replace(minute=0, second=0, microsecond=0)
+            out["next"] = [round(predict(m, now + timedelta(hours=h)) or 0, 2) for h in range(24)]
+            out["kw_now"] = self.house_kw_now()
+        return out
+
     def card_info(self) -> dict[str, Any]:
         """Everything the dashboard card needs."""
         c = self.cfg
@@ -1260,6 +1329,7 @@ class BatteryOptimizer:
                 if c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY)
                 else c.get(CONF_LOAD_ENTITY)
             ),
+            "house_model": self._house_model_public(),
             "house_minus_car": not (c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY)),
             "load_entity": c.get(CONF_LOAD_ENTITY),
             "discharge_limit_w": self._discharge_now_w(),

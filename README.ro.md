@@ -41,6 +41,12 @@ Home Assistant.
   panourile par clar orientate altfel decât în prognoză, te anunță (notificare + o căsuță în
   pagină), iar „Aplică în prognoză” actualizează câmpurile. Și din ⚙ Setări → ☀ Prognoză →
   „Calculează acum”.
+* **Consumul casei învățat din istoric**: un model mic, local, învață consumul așteptat pe
+  fiecare oră din zi (separat zile lucrătoare / weekend) din statisticile pe termen lung ale
+  senzorului de consum din Home Assistant — fără mașină. Statisticile se păstrează luni de zile,
+  deci merge imediat după o instalare nouă. E verificat pe ultimele 7 zile și folosit în locul
+  valorii fixe „consum casă” doar când prezice mai bine; căsuța Consum casă arată următoarele
+  24 de ore și cu cât e mai precis.
 * **Puterea invertorului citită automat**: când „Puterea invertorului” e goală, o citește din
   invertoare (senzorii de putere nominală, adunați, altfel din model, de ex. SUN2000-10KTL →
   10 kW) și o folosește la tăierea prognozei și la optimizarea bateriei.

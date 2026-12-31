@@ -40,6 +40,12 @@ PV model runs locally inside Home Assistant.
   orientations. When the panels clearly face another way than in the forecast, it says so
   (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
   in ⚙ Settings → ☀ Forecast → "Calculate now".
+* **House consumption learned from history**: a small local model learns the expected
+  consumption for every hour of the day (working days and weekends apart) from Home
+  Assistant's long-term statistics of the house consumption sensor — the car is taken out.
+  Those statistics are kept for months, so it works right after a fresh install. It is
+  tested on the last 7 days and used instead of the fixed "house consumption" only when it
+  predicts better; the House consumption tile shows the next 24 hours and how much better it is.
 * **Inverter power read automatically**: when "Inverter power" is left empty, it is read
   from the inverters (their rated power sensors, added up, else the model name, e.g.
   SUN2000-10KTL → 10 kW) and used to cut the forecast and in the battery optimisation.
