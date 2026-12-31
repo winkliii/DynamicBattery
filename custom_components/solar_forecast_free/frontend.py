@@ -30,6 +30,7 @@ from .const import (
     CONF_LOSSES,
     CONF_MAX_AC_KW,
     CONF_NAME,
+    CONF_NIGHT_DISCHARGE,
     CONF_TEMP_COEFF,
     CONF_TILT,
     CONF_UPDATE_MINUTES,
@@ -51,7 +52,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.19.0"
+VERSION = "0.19.1"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -399,7 +400,7 @@ def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
     {
         vol.Required("type"): f"{DOMAIN}/night",
         vol.Required("entry_id"): str,
-        vol.Optional("action", default="get"): vol.In(["get", "stop", "plan"]),
+        vol.Optional("action", default="get"): vol.In(["get", "stop", "plan", "on", "off"]),
     }
 )
 @websocket_api.async_response
@@ -411,6 +412,19 @@ async def ws_night(
     optimizer = getattr(getattr(entry, "runtime_data", None), "optimizer", None)
     if entry is None or entry.domain != DOMAIN or optimizer is None:
         connection.send_error(msg["id"], "not_found", "Entry not found")
+        return
+    if msg["action"] in ("on", "off"):
+        if not connection.user.is_admin:
+            connection.send_error(msg["id"], "unauthorized", "Admin only")
+            return
+        current = entry_settings(entry)
+        options = {k: current[k] for k in OPTION_KEYS if k in current}
+        options[CONF_NIGHT_DISCHARGE] = msg["action"] == "on"
+        if msg["action"] == "off":
+            await optimizer.night.stop("off")
+            await optimizer._save()  # noqa: SLF001
+        hass.config_entries.async_update_entry(entry, options=options)
+        connection.send_result(msg["id"], {"ok": True, "on": options[CONF_NIGHT_DISCHARGE]})
         return
     if msg["action"] == "stop":
         if not connection.user.is_admin:

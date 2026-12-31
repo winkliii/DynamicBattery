@@ -836,3 +836,26 @@ async def test_night_plan_runs_on_the_real_optimizer(hass: HomeAssistant, mock_a
     assert info["on"] is True and info["reserve_soc"] == 25
     assert plan is not None and plan["soc_now"] == 50 and plan["morning_soc"] < 50
     assert plan["needed"] is False  # the test forecast cuts nothing
+
+
+async def test_night_discharge_switched_from_the_page(
+    hass: HomeAssistant, mock_api, calls, hass_ws_client
+) -> None:
+    entry = await _setup(hass)
+    capacity = entry.runtime_data.optimizer.cfg.get("capacity_kwh")
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "solar_forecast_free/night", "entry_id": entry.entry_id, "action": "on"}
+    )
+    res = await client.receive_json()
+    assert res["success"] and res["result"]["on"] is True
+    await hass.async_block_till_done()
+    opt = entry.runtime_data.optimizer
+    assert opt.night.on is True
+    assert opt.cfg.get("capacity_kwh") == capacity  # the other settings are kept
+    await client.send_json(
+        {"id": 2, "type": "solar_forecast_free/night", "entry_id": entry.entry_id, "action": "off"}
+    )
+    assert (await client.receive_json())["result"]["on"] is False
+    await hass.async_block_till_done()
+    assert entry.runtime_data.optimizer.night.on is False
