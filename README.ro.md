@@ -60,6 +60,12 @@ Home Assistant.
 * **Puterea invertorului citită automat**: când „Puterea invertorului” e goală, o citește din
   invertoare (senzorii de putere nominală, adunați, altfel din model, de ex. SUN2000-10KTL →
   10 kW) și o folosește la tăierea prognozei și la optimizarea bateriei.
+* **Panourile grupate după optimizatoare**: cu câte un optimizator pe panou (Huawei
+  SUN2000-xxxW-P, MERC) integrarea grupează panourile care produc la fel pe parcursul zilei, le
+  numără și află orientarea și înclinarea fiecărui grup — ex. „Grupul 1: 22 panouri × 450 W =
+  9,9 kWp, 200° / 30°”. „Pune grupurile în câmpurile de panouri” completează câmpurile prognozei
+  (verifici și Salvezi). Panourile care produc clar mai puțin decât restul grupului sunt listate
+  (umbră, murdărie sau optimizator defect). În ⚙ Setări → ☀ Prognoză, lângă orientare.
 * **Stringuri PV**: senzorii de tensiune / curent pe stringuri lăsați dezactivați de integrarea
   invertorului sunt activați (primești o notificare cu lista). Apeși Producție solară și vezi
   pentru fiecare string puterea, partea din total, estimarea de acum și orientarea ghicită.

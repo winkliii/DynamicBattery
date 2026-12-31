@@ -519,6 +519,25 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         total = sum(x["energy_clear_kwh"] for x in string_res) or 0.0
         for x in string_res:
             x["share"] = round(x["energy_clear_kwh"] / total, 4) if total else None
+        # panels grouped by orientation, when every panel has an optimizer
+        from . import optimizers as optmod  # noqa: PLC0415
+
+        opts = optmod.find_optimizers(self.hass)
+        if opts:
+            lat, lon, par = self.latitude, self.longitude, self.params
+
+            def fit_one(series: dict[str, dict[str, float]]) -> dict[str, Any]:
+                one = [{"azimuth": 180, "tilt": 30, "kwp": 1.0}]
+                return orient.fit(one, par, lat, lon, weather, series, None)
+
+            try:
+                odata = await optmod.async_hourly(self.hass, [o["power"] for o in opts])
+                result["optimizers"] = await self.hass.async_add_executor_job(
+                    optmod.analyse, opts, odata, weather, fit_one, self.limit
+                )
+            except Exception as err:  # noqa: BLE001 - never lose the rest for it
+                _LOGGER.debug("Optimizer grouping failed: %s", err)
+                result["optimizers"] = {"error": str(err), "optimizers": len(opts)}
         old = self._cache.get("orient") or {}
         result["strings"] = string_res
         result["at"] = now.isoformat()

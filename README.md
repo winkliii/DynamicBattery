@@ -59,6 +59,12 @@ PV model runs locally inside Home Assistant.
 * **Inverter power read automatically**: when "Inverter power" is left empty, it is read
   from the inverters (their rated power sensors, added up, else the model name, e.g.
   SUN2000-10KTL → 10 kW) and used to cut the forecast and in the battery optimisation.
+* **Panels grouped from the optimizers**: with one optimizer per panel (Huawei SUN2000-xxxW-P,
+  MERC) the integration groups the panels that produce the same daily shape on the sunny hours,
+  counts them, and finds each group's orientation and tilt — e.g. "Group 1: 22 panels × 450 W =
+  9.9 kWp, 200° / 30°". "Put the groups into the panel planes" fills the forecast planes (check
+  and Save). Panels producing clearly less than the rest of their group are listed (shade, dirt
+  or a faulty optimizer). In ⚙ Settings → ☀ Forecast, next to the orientation.
 * **PV strings**: the string voltage / current sensors the inverter integration leaves
   disabled are turned on (you get a notification with the list). Tap Solar production to
   see each string's power, share, expected power now and guessed orientation.
