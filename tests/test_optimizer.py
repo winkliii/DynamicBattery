@@ -822,3 +822,17 @@ async def test_options_detect_again(hass: HomeAssistant, mock_api, calls) -> Non
     assert opts["battery_soc_entity"] == "sensor.soc"  # kept
     assert opts["extra_batteries"] == [{"limit": "number.l2", "soc": "sensor.soc2"}]
     assert "detect_again" not in opts
+
+
+async def test_night_plan_runs_on_the_real_optimizer(hass: HomeAssistant, mock_api, calls) -> None:
+    from freezegun.api import freeze_time
+    from homeassistant.util import dt as dt_util
+
+    entry = await _setup(hass, night_discharge=True, night_discharge_reserve_soc=25)
+    opt = entry.runtime_data.optimizer
+    with freeze_time(dt_util.utcnow().replace(hour=20, minute=0)):
+        plan = opt.night.compute()
+    info = opt.card_info()["night"]
+    assert info["on"] is True and info["reserve_soc"] == 25
+    assert plan is not None and plan["soc_now"] == 50 and plan["morning_soc"] < 50
+    assert plan["needed"] is False  # the test forecast cuts nothing

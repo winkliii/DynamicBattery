@@ -41,6 +41,14 @@ Home Assistant.
   panourile par clar orientate altfel decât în prognoză, te anunță (notificare + o căsuță în
   pagină), iar „Aplică în prognoză” actualizează câmpurile. Și din ⚙ Setări → ☀ Prognoză →
   „Calculează acum”.
+* **Descărcare noaptea în rețea** (oprită implicit, ⚙ Setări → 🔋 Baterie): vara bateria are
+  adesea încă jumătate la răsărit și se umple până la prânz, după care invertorul / limita de
+  injecție taie din panouri. Doar înaintea acestor zile, bateria se descarcă noaptea în rețea
+  (implicit de la 22:00) până la cât mai trebuie pentru consumul de noapte plus rezerva de
+  dimineață, ca a doua zi panourile s-o umple în loc să fie tăiate. Încărcarea dinamică de zi
+  rămâne. Huawei Solar e comandat direct (descărcare forțată până la un procent); alte invertoare
+  prin două scripturi alese de tine (primesc `target_soc` și `power_w`). Pagina arată planul de
+  la noapte, descărcarea în curs (cu „Oprește acum”) și rezultatul de azi-noapte.
 * **Consumul casei învățat din istoric**: un model mic, local, învață consumul așteptat pe
   fiecare oră din zi (separat zile lucrătoare / weekend) din statisticile pe termen lung ale
   senzorului de consum din Home Assistant — fără mașină. Statisticile se păstrează luni de zile,

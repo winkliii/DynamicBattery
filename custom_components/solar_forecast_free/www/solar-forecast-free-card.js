@@ -26,6 +26,7 @@ const TXT = {
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     pv: { title: "Producție solară", today: "azi", fcNow: "prognoză acum", more: (n) => `${n} invertoare ›`, page: (n) => `Invertoarele (${n})`, all: "Toate invertoarele", n: (i) => `Invertorul ${i}`, power: "Putere acum", yield: "Produs azi", share: "Din total", of: (k) => `din ${k} kW`, none: "nu produce acum", hint: "Arăt doar ce dă fiecare invertor; o valoare lipsă înseamnă că invertorul n-o trimite." },
     hs: { title: "Consum casă", total: (w) => `total cu mașina ${w}`, fromPv: (p) => `${p}% acoperit de panouri`, noCar: "fără mașină", model: (kw, d) => `prognoză acum ${kw} kW · învățat din ${d} zile`, better: (p) => `cu ${p}% mai precis decât valoarea fixă`, fixed: (kw) => `se folosește valoarea fixă ${kw} kW`, few: "prea puțin istoric pentru învățare", notBetter: "istoricul nu prezice mai bine decât valoarea fixă", next: "Consumul așteptat în următoarele 24 de ore" },
+    ng: { running: (t, s0, u) => `🌙 Descarc bateria în rețea până la <b>${t}%</b> (pornit de la ${s0}%), se oprește cel târziu la ${u}.`, stop: "Oprește acum", plan: (h, t, e) => `🌙 La noapte, de la ${h}: descarc în rețea până la <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Mâine s-ar tăia ${a} kWh din panouri; așa doar ${b} kWh.`, suggest: (a) => `🌙 Mâine s-ar tăia ${a} kWh din panouri pentru că bateria e încă plină de azi. Descărcarea noaptea în rețea ar elibera locul — se pornește din ⚙ Setări → 🔋 Baterie.`, last: (e) => `Azi-noapte am dat în rețea ${e} kWh din baterie.`, noMethod: "Descărcarea de noapte e pornită, dar nu știu cum s-o comand: integrarea Huawei Solar nu e găsită pentru bateria asta și nu e ales un script de pornire.", err: "Descărcarea de noapte n-a pornit: " },
     or: { title: "🧭 Orientarea din producție", found: (n) => `Din producția a ${n} zile senine, panourile par orientate altfel decât în prognoză:`, apply: "Aplică în prognoză", dismiss: "Ignoră", run: "Calculează acum", running: "Calculez (câteva secunde)…", applied: "Aplicat — prognoza se reface.", none: "Încă nu am calculat. Am nevoie de cel puțin 3 zile senine din ultimele 2 săptămâni (o fac singur în fiecare seară).", few: (n) => `Doar ${n} zile senine din ultimele 2 săptămâni; am nevoie de cel puțin 3.`, good: (n) => `Orientarea din prognoză se potrivește cu producția (${n} zile senine).`, small: (n) => `Diferență mică față de prognoză (${n} zile senine) — nu merită schimbat.`, help: "Compar forma producției din zilele senine cu cea calculată pentru multe orientări; sar orele în care invertorul e la limită.", better: (p) => `potrivire cu ${p}% mai bună`, err: "Nu am putut calcula: ", noSensor: "Lipsește senzorul de producție (puterea PV sau senzorul de calibrare)." },
     st: { title: "Stringuri", power: "Putere", share: "Parte", est: "Estimat acum", orient: "Orientare", none: "Senzorii de tensiune / curent pe stringuri nu sunt activi.", hint: "Puterea = tensiune × curent. Estimarea împarte prognoza de acum după cât a produs fiecare string în zilele senine." },
     invAuto: (kw, src) => `Gol = citită automat: ${kw} kW (${src}).`, invModel: "din modelul invertorului", invSensor: "din senzorul invertorului",
@@ -71,7 +72,7 @@ const TXT = {
     batteryOf: "bateria de pe",
     other: "Altele găsite:",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
-    sections: { ent: "Entități", par: "Parametri", gain: "Câștig (opțional)" },
+    sections: { ent: "Entități", par: "Parametri", night: "🌙 Descărcare noaptea în rețea", gain: "Câștig (opțional)" },
     tabF: "☀ Prognoză", tabB: "🔋 Baterie",
     chk: {
       title: "🧪 Verificarea sensurilor (la instalare)",
@@ -118,6 +119,13 @@ const TXT = {
       backup_soc_entity: ["Rezervă pentru backup (opțional)", "Setarea invertorului, în %: ex. Huawei Backup power SOC."],
       min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
+      night_discharge: ["Descarcă bateria în rețea noaptea, înaintea zilelor cu producție tăiată", "Seara calculează cât trebuie să-ți rămână până la răsărit (consumul de noapte + rezerva) și dă restul în rețea, doar dacă mâine bateria s-ar umple și invertorul / limita de injecție ar tăia din panouri. Încărcarea dinamică de zi rămâne."],
+      night_discharge_reserve_soc: ["Rezervă minimă dimineața (%)", "Bateria nu coboară sub atât la răsărit (pentru pene de curent / dimineață noroasă)."],
+      night_discharge_start_hour: ["Începe de la ora", "După vârful de consum de seară. Se oprește cu 30 min înainte de răsărit."],
+      night_discharge_power_w: ["Putere de descărcare (W)", "Gol = limita de injecție (sau 3000 W). Peste maximul bateriei se folosește maximul."],
+      night_discharge_method: ["Cum se pornește", "Automat: Huawei Solar (descărcare forțată până la %), altfel scripturile de mai jos."],
+      night_discharge_script_start: ["Script pornire (alte invertoare)", "Primește variabilele target_soc (%) și power_w (W)."],
+      night_discharge_script_stop: ["Script oprire", "Readuce invertorul la funcționarea normală."],
       discharge_limit_entity: ["Limita de descărcare (pentru verificare)", "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power."],
       house_meter_separate: ["Am contor separat pentru consumul casei în tablou", "Bifează dacă ai în tablou un contor doar pentru casă, separat de stația mașinii. Nebifat: consumul casei = consumul total minus mașina."],
       house_meter_entity: ["Contorul casei", "Puterea măsurată doar pe casă (fără mașină). Folosit de „Bateria acoperă doar consumul casei”."],
@@ -159,6 +167,7 @@ const TXT = {
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     pv: { title: "Solar production", today: "today", fcNow: "forecast now", more: (n) => `${n} inverters ›`, page: (n) => `Inverters (${n})`, all: "All inverters", n: (i) => `Inverter ${i}`, power: "Power now", yield: "Produced today", share: "Of the total", of: (k) => `of ${k} kW`, none: "not producing now", hint: "Only what each inverter reports is shown; a missing value means the inverter does not send it." },
     hs: { title: "House consumption", total: (w) => `total with the car ${w}`, fromPv: (p) => `${p}% covered by the panels`, noCar: "without the car", model: (kw, d) => `expected now ${kw} kW · learned from ${d} days`, better: (p) => `${p}% more accurate than the fixed value`, fixed: (kw) => `the fixed value ${kw} kW is used`, few: "too little history to learn from", notBetter: "the history does not predict better than the fixed value", next: "Expected consumption in the next 24 hours" },
+    ng: { running: (t, s0, u) => `🌙 Discharging the battery into the grid down to <b>${t}%</b> (started at ${s0}%), stops at the latest at ${u}.`, stop: "Stop now", plan: (h, t, e) => `🌙 Tonight, from ${h}: discharge into the grid down to <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Tomorrow ${a} kWh of the panels would be cut; this way only ${b} kWh.`, suggest: (a) => `🌙 Tomorrow ${a} kWh of the panels would be cut because the battery is still full from today. Discharging into the grid at night would free the room — turn it on in ⚙ Settings → 🔋 Battery.`, last: (e) => `Last night ${e} kWh went from the battery into the grid.`, noMethod: "The night discharge is on, but I don't know how to command it: the Huawei Solar integration is not found for this battery and no start script is chosen.", err: "The night discharge did not start: " },
     or: { title: "🧭 Orientation from production", found: (n) => `From the production of ${n} clear days, the panels seem to face another way than in the forecast:`, apply: "Apply to the forecast", dismiss: "Dismiss", run: "Calculate now", running: "Calculating (a few seconds)…", applied: "Applied — the forecast is rebuilt.", none: "Not calculated yet. I need at least 3 clear days in the last 2 weeks (I do it on my own every evening).", few: (n) => `Only ${n} clear days in the last 2 weeks; I need at least 3.`, good: (n) => `The forecast's orientation matches the production (${n} clear days).`, small: (n) => `Small difference from the forecast (${n} clear days) — not worth changing.`, help: "The shape of the production on clear days is compared with the one calculated for many orientations; hours at the inverter limit are skipped.", better: (p) => `${p}% better fit`, err: "Could not calculate: ", noSensor: "No production sensor (PV power or calibration sensor)." },
     st: { title: "Strings", power: "Power", share: "Share", est: "Expected now", orient: "Orientation", none: "The string voltage / current sensors are not enabled.", hint: "Power = voltage × current. The estimate splits the forecast of now by what each string produced on the clear days." },
     invAuto: (kw, src) => `Empty = read automatically: ${kw} kW (${src}).`, invModel: "from the inverter model", invSensor: "from the inverter sensor",
@@ -204,7 +213,7 @@ const TXT = {
     batteryOf: "the battery on",
     other: "Also found:",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
-    sections: { ent: "Entities", par: "Parameters", gain: "Gain (optional)" },
+    sections: { ent: "Entities", par: "Parameters", night: "🌙 Night discharge into the grid", gain: "Gain (optional)" },
     tabF: "☀ Forecast", tabB: "🔋 Battery",
     chk: {
       title: "🧪 Sign check (at installation)",
@@ -251,6 +260,13 @@ const TXT = {
       backup_soc_entity: ["Backup reserve (optional)", "Inverter setting in %: e.g. Huawei Backup power SOC."],
       min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
+      night_discharge: ["Discharge the battery into the grid at night, before days whose production would be cut", "In the evening it works out how much must be left until sunrise (night consumption + reserve) and exports the rest, only if tomorrow the battery would fill and the inverter / export limit would cut the panels. The day's dynamic charging stays."],
+      night_discharge_reserve_soc: ["Minimum reserve in the morning (%)", "The battery does not go below this at sunrise (for power cuts / a cloudy morning)."],
+      night_discharge_start_hour: ["Start from", "After the evening consumption peak. Stops 30 min before sunrise."],
+      night_discharge_power_w: ["Discharge power (W)", "Empty = the export limit (or 3000 W). Above the battery's maximum, the maximum is used."],
+      night_discharge_method: ["How it is started", "Automatic: Huawei Solar (forcible discharge to %), else the scripts below."],
+      night_discharge_script_start: ["Start script (other inverters)", "Gets the variables target_soc (%) and power_w (W)."],
+      night_discharge_script_stop: ["Stop script", "Puts the inverter back to normal."],
       discharge_limit_entity: ["Discharge limit (for the check)", "The number with the maximum discharging power, e.g. Huawei Maximum discharging power."],
       house_meter_separate: ["I have a separate meter for the house in the panel", "Tick if a meter in the panel measures only the house, without the car charger. Unticked: house = total consumption minus the car."],
       house_meter_entity: ["House meter", "Power measured on the house alone (without the car). Used by \"Battery covers only the house\"."],
@@ -304,6 +320,13 @@ const FIELDS = [
   ["par", "show_panel", { boolean: {} }, true],
   ["par", "notify_recommendation", { boolean: {} }, true],
   ["par", "approve_notify", { select: { multiple: true, mode: "list", options: [] } }, []],
+  ["night", "night_discharge", { boolean: {} }, false],
+  ["night", "night_discharge_reserve_soc", { number: { min: 0, max: 90, step: 1, mode: "box", unit_of_measurement: "%" } }, 20],
+  ["night", "night_discharge_start_hour", { number: { min: 0, max: 23, step: 1, mode: "box", unit_of_measurement: "h" } }, 22],
+  ["night", "night_discharge_power_w", { number: { min: 100, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }],
+  ["night", "night_discharge_method", { select: { mode: "dropdown", options: ["auto", "huawei", "script"] } }, "auto"],
+  ["night", "night_discharge_script_start", { entity: { domain: "script" } }],
+  ["night", "night_discharge_script_stop", { entity: { domain: "script" } }],
   ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "pv_energy_entity", { entity: { domain: "sensor", device_class: "energy" } }],
   ["gain", "extra_inverters", { custom: "inverters" }],
@@ -369,7 +392,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .strs{margin-top:12px}.strs table{width:100%;border-collapse:collapse;font-size:13px}.strs th{font-weight:400;color:var(--secondary-text-color);text-align:left;padding:4px 6px}.strs td{padding:5px 6px;border-top:1px solid var(--divider-color)}.strs td.n{text-align:right;white-space:nowrap}.strs .grp td{font-weight:500;padding-top:10px;border-top:none}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
@@ -473,7 +496,7 @@ class SolarForecastFreeCard extends HTMLElement {
     r.innerHTML = `<style>${CSS}</style><div class="w">
 <ha-card>
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
-<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div>
+<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div><div class="orb ngt" id="ngt" style="display:none"></div>
 <div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div><div class="hsm" id="hsm"></div></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
@@ -556,6 +579,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       return;
     }
     if (has("bclose") || (p[0] && p[0].id === "bdlg")) { this._closeBats(); return; }
+    if (has("ngStop")) { this._hass.callWS({ type: "solar_forecast_free/night", entry_id: this._entry.entry_id, action: "stop" }).then((r) => { if (this._entry.battery) this._entry.battery.night = r; this._update(); }); return; }
     if (has("orApply") || has("orApply2")) { this._orient("apply"); return; }
     if (has("orDismiss")) { this._orient("dismiss"); return; }
     if (has("orRun")) { this._orient("run"); return; }
@@ -642,6 +666,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (this._bopen) this._renderBats();
     this._updPv($);
     this._updOrient($);
+    this._updNight($);
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -1089,6 +1114,28 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const u = String(s.attributes.unit_of_measurement || "kWh").toLowerCase();
     return u === "wh" ? v / 1000 : u === "mwh" ? v * 1000 : v;
   }
+  _updNight($) {
+    const box = $("ngt"); if (!box) return;
+    const n = this._entry?.battery?.night, L = this._t.ng;
+    if (!n) { box.style.display = "none"; return; }
+    const hm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" }); };
+    const p = n.plan || {}, parts = [];
+    if (n.running) {
+      parts.push(L.running(Math.round(n.running.target_soc), Math.round(n.running.soc_start ?? 0), hm(n.running.until)));
+      if (this._admin) parts.push(`<div class="acts"><button class="btn" id="ngStop">${L.stop}</button></div>`);
+    } else if (n.on && p.needed) {
+      parts.push(L.plan(hm(p.start), Math.round(p.target_soc), fmtN(p.export_kwh, 1)), `<div class="m">${L.why(fmtN(p.lost_before_kwh, 1), fmtN(p.lost_after_kwh, 1))}</div>`);
+    } else if (!n.on && p.needed && this._admin) {
+      parts.push(L.suggest(fmtN(p.lost_before_kwh, 1)));
+    }
+    if (n.on && !n.method) parts.push(`<div>${L.noMethod}</div>`);
+    else if (n.error) parts.push(`<div>${esc(L.err + n.error)}</div>`);
+    if (!n.running && n.last && n.last.exported_kwh) parts.push(`<div class="m">${L.last(fmtN(n.last.exported_kwh, 1))}</div>`);
+    box.style.display = parts.length ? "" : "none";
+    const html = parts.join("");
+    if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+  }
+
   _orientRows(o) {
     return `<table>${(o.planes || []).map((p) => `<tr><td>${esc(p.name || "—")}</td><td>${Math.round(p.azimuth_now)}° / ${Math.round(p.tilt_now)}°</td><td>→</td><td><b>${p.azimuth}° / ${p.tilt}°</b>${p.azimuth_pm ? ` <span class="m">±${p.azimuth_pm}°</span>` : ""}</td></tr>`).join("")}</table>`;
   }

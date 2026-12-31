@@ -424,3 +424,58 @@ def split_power(total_w: float, caps_w: list[float], weights: list[float]) -> li
                 break
             open_ = [i for i in open_ if i not in full]
     return out
+
+
+# ------------------------------------------------------------ night discharge
+NIGHT_MIN_GAIN_KWH = 0.5  # below this it is not worth a battery cycle
+
+
+def night_morning_target(
+    periods: list[SimPeriod],
+    par: BatteryParams,
+    inverter_kw: float | None,
+    export_limit_kw: float | None,
+    morning_soc: float,
+    reserve_soc: float,
+    optimised: bool,
+    sunset_h: float = 24.0,
+    forecast_day_kwh: float = 0.0,
+) -> dict[str, float] | None:
+    """How low the battery may start tomorrow so that no production is cut.
+
+    `morning_soc` is the SOC the battery would have at sunrise without
+    discharging. Tomorrow is simulated starting lower and lower (down to
+    `reserve_soc`); the highest start that already loses (almost) as little as
+    possible is chosen. None when nothing would be cut or too little is saved.
+    """
+    floor = max(reserve_soc, par.min_soc)
+    if morning_soc <= floor + 1 or not periods:
+        return None
+
+    def lost(start: float) -> float:
+        r = simulate_day(
+            periods, par, inverter_kw, export_limit_kw, start, sunset_h, forecast_day_kwh
+        )
+        return r.lost_optimised_kwh if optimised else r.lost_normal_kwh
+
+    before = lost(morning_soc)
+    if before < NIGHT_MIN_GAIN_KWH:
+        return None
+    best = lost(floor)
+    if before - best < NIGHT_MIN_GAIN_KWH:
+        return None
+    lo, hi = floor, morning_soc  # lost(lo) ≈ best; find the highest start that keeps it
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        if lost(mid) <= best + 0.1:
+            lo = mid
+        else:
+            hi = mid
+    target = math.floor(lo)
+    target = max(target, floor)
+    return {
+        "morning_target_soc": float(target),
+        "lost_before_kwh": round(before, 2),
+        "lost_after_kwh": round(lost(target), 2),
+        "export_kwh": round((morning_soc - target) / 100 * par.capacity_kwh, 2),
+    }

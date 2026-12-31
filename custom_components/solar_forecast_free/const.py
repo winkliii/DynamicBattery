@@ -126,6 +126,17 @@ CONF_EXTRA_BATTERIES: Final = (
 CONF_PV_ENERGY_ENTITY: Final = "pv_energy_entity"  # today's yield of the (first) inverter
 CONF_EXTRA_INVERTERS: Final = "extra_inverters"  # [{pv, energy, name}] the other inverters
 
+# Night discharge into the grid before a day whose production would be cut
+CONF_NIGHT_DISCHARGE: Final = "night_discharge"
+CONF_NIGHT_START_H: Final = "night_discharge_start_hour"
+CONF_NIGHT_RESERVE: Final = "night_discharge_reserve_soc"
+CONF_NIGHT_POWER_W: Final = "night_discharge_power_w"
+CONF_NIGHT_METHOD: Final = "night_discharge_method"  # auto | huawei | script
+CONF_NIGHT_SCRIPT_START: Final = "night_discharge_script_start"
+CONF_NIGHT_SCRIPT_STOP: Final = "night_discharge_script_stop"
+DEFAULT_NIGHT_START_H: Final = 22
+DEFAULT_NIGHT_RESERVE: Final = 20.0
+
 DEFAULT_CAPACITY_KWH: Final = 20.0
 DEFAULT_HOUSE_KW: Final = 0.8
 DEFAULT_SAFETY_FACTOR: Final = 1.5
@@ -175,6 +186,13 @@ BATTERY_KEYS: Final = (
     CONF_BAT_VOLTAGE_ENTITY,
     CONF_PV_ENERGY_ENTITY,
     CONF_EXTRA_INVERTERS,
+    CONF_NIGHT_DISCHARGE,
+    CONF_NIGHT_START_H,
+    CONF_NIGHT_RESERVE,
+    CONF_NIGHT_POWER_W,
+    CONF_NIGHT_METHOD,
+    CONF_NIGHT_SCRIPT_START,
+    CONF_NIGHT_SCRIPT_STOP,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

@@ -40,6 +40,14 @@ PV model runs locally inside Home Assistant.
   orientations. When the panels clearly face another way than in the forecast, it says so
   (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
   in ⚙ Settings → ☀ Forecast → "Calculate now".
+* **Night discharge into the grid** (off by default, ⚙ Settings → 🔋 Battery): in summer the
+  battery often still holds half its charge at sunrise and fills by noon, after which the
+  inverter / export limit cuts the panels. Before such days only, the battery is discharged
+  into the grid at night (from 22:00 by default) down to what the night consumption still needs
+  plus the morning reserve, so tomorrow's panels fill it instead of being cut. The day's dynamic
+  charging stays. Huawei Solar is commanded directly (forcible discharge to a SOC); other
+  inverters through two scripts you choose (they get `target_soc` and `power_w`). The page shows
+  tonight's plan, the discharge while it runs (with "Stop now") and last night's result.
 * **House consumption learned from history**: a small local model learns the expected
   consumption for every hour of the day (working days and weekends apart) from Home
   Assistant's long-term statistics of the house consumption sensor — the car is taken out.

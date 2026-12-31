@@ -51,7 +51,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -99,6 +99,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_check_signs)
     websocket_api.async_register_command(hass, ws_approve_test)
     websocket_api.async_register_command(hass, ws_orientation)
+    websocket_api.async_register_command(hass, ws_night)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -392,6 +393,34 @@ def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
         if k:
             s.update({x: k.get(x) for x in ("azimuth", "tilt", "share", "days")})
     return found
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/night",
+        vol.Required("entry_id"): str,
+        vol.Optional("action", default="get"): vol.In(["get", "stop", "plan"]),
+    }
+)
+@websocket_api.async_response
+async def ws_night(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Night discharge: state, plan again now, stop now."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    optimizer = getattr(getattr(entry, "runtime_data", None), "optimizer", None)
+    if entry is None or entry.domain != DOMAIN or optimizer is None:
+        connection.send_error(msg["id"], "not_found", "Entry not found")
+        return
+    if msg["action"] == "stop":
+        if not connection.user.is_admin:
+            connection.send_error(msg["id"], "unauthorized", "Admin only")
+            return
+        await optimizer.night.stop("manual")
+        await optimizer._save()  # noqa: SLF001
+    elif msg["action"] == "plan":
+        optimizer.night.plan = optimizer.night.compute()
+    connection.send_result(msg["id"], optimizer.night.public())
 
 
 @websocket_api.websocket_command(
