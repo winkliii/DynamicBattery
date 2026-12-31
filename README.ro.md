@@ -40,7 +40,9 @@ Home Assistant.
   zilele senine din ultimele două săptămâni cu cea calculată pentru multe orientări. Când
   panourile par clar orientate altfel decât în prognoză, te anunță (notificare + o căsuță în
   pagină), iar „Aplică în prognoză” actualizează câmpurile. Și din ⚙ Setări → ☀ Prognoză →
-  „Calculează acum”.
+  „Calculează acum”. Contează și zilele parțial înnorate, prin orele lor senine, iar orele mereu
+  mai slabe în zilele senine (un copac, un horn) sunt recunoscute ca umbră și lăsate deoparte,
+  ca o umbră de dimineață să nu tragă rezultatul spre vest.
 * **Descărcare noaptea în rețea** (oprită implicit, ⚙ Setări → 🔋 Baterie): vara bateria are
   adesea încă jumătate la răsărit și se umple până la prânz, după care invertorul / limita de
   injecție taie din panouri. Doar înaintea acestor zile, bateria se descarcă noaptea în rețea

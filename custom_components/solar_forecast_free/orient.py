@@ -7,6 +7,14 @@ normalised), so the size of the system and the calibration do not matter.
 Clear days are told apart by comparing the measured irradiance with a clear-sky
 estimate and by a smooth production curve; hours at the inverter limit are left
 out because they are clipped.
+
+Two corrections learned from the history itself:
+- partly cloudy days still count, through their clear hours (the hour and its
+  neighbours close to clear sky, some before and some after solar noon), at
+  half the weight of a fully clear day;
+- hours that are always weaker than the model on clear days (a tree, a
+  chimney, the neighbour's house) are recognised as shade and left out, then
+  the fit is run again — otherwise a morning shade pulls the result west.
 """
 
 from __future__ import annotations
@@ -24,6 +32,12 @@ MIN_CLEAR_DAYS = 3
 MIN_IMPROVEMENT = 0.15  # the shape must fit at least 15 % better than now
 MIN_AZ_CHANGE = 15
 MIN_TILT_CHANGE = 10
+HOUR_CLEAR = 0.8  # one hour counts as clear above this share of clear-sky irradiance
+MIN_PART_HOURS = 4
+PART_WEIGHT = 0.5
+SHADE_RATIO = 0.75  # an hour this much below the model on most clear days = shade
+SHADE_NEXT_RATIO = 0.85  # next to a shaded hour (shade lasts hours, the fit is still pulled)
+MIN_SHADE_DAYS = 3
 
 
 def clear_sky_ghi(zenith_deg: float) -> float:
@@ -83,19 +97,84 @@ def clear_days(
     return out
 
 
+def partly_clear_days(
+    weather: dict[str, tuple[Weather, datetime, float]],
+    actual: dict[str, dict[str, float]],
+    limit_kw: float | None,
+    skip: set[str],
+) -> dict[str, list[str]]:
+    """Day → its clear hours, for the days that are not clear as a whole."""
+    out: dict[str, list[str]] = {}
+    for day, hours in actual.items():
+        if day in skip:
+            continue
+        keys = sorted(k for k in hours if k in weather and weather[k][2] > 50)
+        if len(keys) < MIN_PART_HOURS:
+            continue
+        clear = [weather[k][0].ghi / weather[k][2] >= HOUR_CLEAR for k in keys]
+        good = [
+            k
+            for i, k in enumerate(keys)
+            if clear[i]
+            and (i == 0 or clear[i - 1])
+            and (i == len(keys) - 1 or clear[i + 1])
+            and hours[k] > 0
+            and not (limit_kw and hours[k] >= 0.95 * limit_kw)
+        ]
+        if len(good) < MIN_PART_HOURS:
+            continue
+        noon = max(keys, key=lambda k: weather[k][2])
+        if not any(k < noon for k in good) or not any(k > noon for k in good):
+            continue  # one side of the day only says nothing about the azimuth
+        out[day] = good
+    return out
+
+
 def _shape_error(
-    days: dict[str, list[str]], actual: dict[str, dict[str, float]], model: dict[str, float]
+    days: dict[str, list[str]],
+    actual: dict[str, dict[str, float]],
+    model: dict[str, float],
+    weights: dict[str, float] | None = None,
 ) -> float:
     err = 0.0
+    for day, keys in days.items():
+        w = (weights or {}).get(day, 1.0)
+        m = [actual[day][k] for k in keys]
+        p = [model.get(k, 0.0) for k in keys]
+        sm, sp = sum(m), sum(p)
+        if sm <= 0 or sp <= 0:
+            err += w
+            continue
+        err += w * sum((a / sm - b / sp) ** 2 for a, b in zip(m, p, strict=True))
+    return err
+
+
+def shaded_hours(
+    days: dict[str, list[str]],
+    actual: dict[str, dict[str, float]],
+    model: dict[str, float],
+    near: set[str] | None = None,
+) -> set[str]:
+    """Hours of the day (UTC 'HH') measured well below the model on most clear days."""
+    ratios: dict[str, list[float]] = {}
     for day, keys in days.items():
         m = [actual[day][k] for k in keys]
         p = [model.get(k, 0.0) for k in keys]
         sm, sp = sum(m), sum(p)
         if sm <= 0 or sp <= 0:
-            err += 1.0
             continue
-        err += sum((a / sm - b / sp) ** 2 for a, b in zip(m, p, strict=True))
-    return err
+        for k, a, b in zip(keys, m, p, strict=True):
+            if b / sp > 0.02:
+                ratios.setdefault(k[11:13], []).append((a / sm) / (b / sp))
+    out = set()
+    for hh, r in ratios.items():
+        if len(r) < MIN_SHADE_DAYS:
+            continue
+        lim = SHADE_NEXT_RATIO if hh in (near or set()) else SHADE_RATIO
+        low = sum(1 for x in r if x < lim)
+        if low >= 0.6 * len(r):
+            out.add(hh)
+    return out
 
 
 def _circ(a: float, b: float) -> float:
@@ -113,9 +192,19 @@ def fit(
     limit_kw: float | None,
 ) -> dict[str, Any]:
     """The orientation that fits the clear days best (runs in an executor)."""
-    days = clear_days(weather, actual, limit_kw)
-    result: dict[str, Any] = {"days": sorted(days), "planes": [], "worth": False}
-    if len(days) < MIN_CLEAR_DAYS or not planes:
+    full = clear_days(weather, actual, limit_kw)
+    part = partly_clear_days(weather, actual, limit_kw, set(full))
+    days = {**full, **part}
+    weights = {d: (1.0 if d in full else PART_WEIGHT) for d in days}
+    result: dict[str, Any] = {
+        "days": sorted(days),
+        "clear_days": sorted(full),
+        "partly_clear_days": sorted(part),
+        "shaded_hours": [],
+        "planes": [],
+        "worth": False,
+    }
+    if len(full) + PART_WEIGHT * len(part) < MIN_CLEAR_DAYS or not planes:
         result["reason"] = "few_clear_days"
         return result
     hours = sorted({k for keys in days.values() for k in keys})
@@ -141,22 +230,44 @@ def fit(
     def snap(az: float, tilt: float) -> tuple[int, int]:
         return (int(round(az / 10.0)) * 10 % 360, min(TILTS, key=lambda t: abs(t - tilt)))
 
+    def err(d: dict[str, list[str]], choice: list[tuple[int, int]]) -> float:
+        return _shape_error(d, actual, model(choice), weights)
+
+    def search(d: dict[str, list[str]], start: list[tuple[int, int]]) -> list[tuple[int, int]]:
+        best, e_best = list(start), err(d, start)
+        for _ in range(3):  # coordinate descent: one plane at a time
+            changed = False
+            for i in range(len(planes)):
+                for az in AZIMUTHS:
+                    for tilt in TILTS:
+                        cand = list(best)
+                        cand[i] = (az, tilt)
+                        e = err(d, cand)
+                        if e < e_best - 1e-9:
+                            best, e_best, changed = cand, e, True
+            if not changed:
+                break
+        return best
+
     now = [snap(float(p["azimuth"]), float(p["tilt"])) for p in planes]
-    err_now = _shape_error(days, actual, model(now))
-    best = list(now)
-    err_best = err_now
-    for _ in range(3):  # coordinate descent: one plane at a time
-        changed = False
-        for i in range(len(planes)):
-            for az in AZIMUTHS:
-                for tilt in TILTS:
-                    cand = list(best)
-                    cand[i] = (az, tilt)
-                    e = _shape_error(days, actual, model(cand))
-                    if e < err_best - 1e-9:
-                        best, err_best, changed = cand, e, True
-        if not changed:
+    best = search(days, now)
+    shade: set[str] = set()
+    for _ in range(3):  # each better fit can uncover more of the shade
+        clear = {d: days[d] for d in full if d in days}
+        nxt = {f"{(int(h) + d) % 24:02d}" for h in shade for d in (-1, 1)}
+        new = shaded_hours(clear, actual, model(best), nxt) - shade
+        if not new:
             break
+        kept = {d: [k for k in ks if k[11:13] not in shade | new] for d, ks in days.items()}
+        kept = {d: ks for d, ks in kept.items() if len(ks) >= MIN_PART_HOURS}
+        if len(kept) < MIN_CLEAR_DAYS:
+            break
+        shade |= new
+        days = kept
+        best = search(days, best)
+    result["shaded_hours"] = sorted(shade)
+    err_now = err(days, now)
+    err_best = err(days, best)
     improvement = 1.0 - err_best / err_now if err_now > 0 else 0.0
     out_planes = []
     for i, p in enumerate(planes):
@@ -164,7 +275,7 @@ def fit(
         for az in AZIMUTHS:
             cand = list(best)
             cand[i] = (az, best[i][1])
-            if _shape_error(days, actual, model(cand)) <= err_best * 1.1 + 1e-9:
+            if err(days, cand) <= err_best * 1.1 + 1e-9:
                 near.append(az)
         spread = max((_circ(a, best[i][0]) for a in near), default=0)
         out_planes.append(

@@ -504,7 +504,9 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             r = await self.hass.async_add_executor_job(
                 orient.fit, one, self.params, self.latitude, self.longitude, weather, series, None
             )
-            energy = sum(sum(h.values()) for d, h in series.items() if d in r["days"])
+            # the share on the same (fully clear) days for every string
+            common = set(result.get("clear_days") or []) or set(r["clear_days"])
+            energy = sum(sum(h.values()) for d, h in series.items() if d in common)
             string_res.append(
                 {
                     **s,

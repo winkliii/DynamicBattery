@@ -39,7 +39,9 @@ PV model runs locally inside Home Assistant.
   the production on the clear days of the last two weeks with the one calculated for many
   orientations. When the panels clearly face another way than in the forecast, it says so
   (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
-  in ⚙ Settings → ☀ Forecast → "Calculate now".
+  in ⚙ Settings → ☀ Forecast → "Calculate now". Partly cloudy days count too, through their
+  clear hours, and hours that are always weaker on clear days (a tree, a chimney) are
+  recognised as shade and left out, so a morning shade does not pull the result west.
 * **Night discharge into the grid** (off by default, ⚙ Settings → 🔋 Battery): in summer the
   battery often still holds half its charge at sunrise and fills by noon, after which the
   inverter / export limit cuts the panels. Before such days only, the battery is discharged

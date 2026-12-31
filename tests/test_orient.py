@@ -17,7 +17,9 @@ LAT, LON = 45.0, 25.0
 PARAMS = SystemParams(losses_pct=10, temp_coeff_pct=-0.37, albedo=0.2)
 
 
-def _weather_block(days: int, cloudy: set[int] = frozenset()) -> dict:
+def _weather_block(
+    days: int, cloudy: set[int] = frozenset(), patchy: set[int] = frozenset()
+) -> dict:
     start = datetime(2026, 6, 1, tzinfo=UTC)
     t, ghi, dif, dni, temp, wind = [], [], [], [], [], []
     for h in range(days * 24):
@@ -27,6 +29,8 @@ def _weather_block(days: int, cloudy: set[int] = frozenset()) -> dict:
         g = orient.clear_sky_ghi(zen)
         if (h // 24) in cloudy:
             g *= 0.3
+        if (h // 24) in patchy and h % 24 in (8, 9, 10, 11):
+            g *= 0.25  # clouds around noon (UTC)
         c = math.cos(math.radians(zen))
         d = 0.15 * g
         t.append(end.strftime("%Y-%m-%dT%H:%M"))
@@ -125,3 +129,29 @@ async def test_string_sensors_enabled_and_paired(hass) -> None:
         (2, "sensor.inverter_pv_2_voltage", "sensor.inverter_pv_2_current"),
     ]
     assert await strings.async_enable_string_entities(hass) == []
+
+
+def test_partly_cloudy_days_count() -> None:
+    weather = orient.weather_hours(_weather_block(5, patchy={0, 1, 2, 3}), LAT, LON)
+    actual = _measured(weather, [Plane(azimuth=250, tilt=20, kwp=8)])
+    res = orient.fit(
+        [{"azimuth": 180, "tilt": 35, "kwp": 8}], PARAMS, LAT, LON, weather, actual, None
+    )
+    assert len(res["clear_days"]) == 1 and len(res["partly_clear_days"]) == 4
+    assert res["worth"] is True
+    assert abs(res["planes"][0]["azimuth"] - 250) <= 10
+
+
+def test_morning_shade_is_left_out() -> None:
+    weather = orient.weather_hours(_weather_block(6), LAT, LON)
+    actual = _measured(weather, [Plane(azimuth=180, tilt=30, kwp=6)])
+    for hours in actual.values():
+        for k in hours:
+            if k[11:13] in ("05", "06"):  # 08–10 local: a tree in front
+                hours[k] *= 0.35
+    res = orient.fit(
+        [{"azimuth": 180, "tilt": 30, "kwp": 6}], PARAMS, LAT, LON, weather, actual, None
+    )
+    assert set(res["shaded_hours"]) >= {"05", "06"}
+    assert abs(res["planes"][0]["azimuth"] - 180) <= 10
+    assert res["worth"] is False
