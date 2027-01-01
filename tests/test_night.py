@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from datetime import timedelta
 
+import pytest
 from homeassistant.util import dt as dt_util
 
 from custom_components.solar_forecast_free.battery import (
@@ -44,7 +45,8 @@ def test_never_below_the_reserve() -> None:
     assert night_morning_target(_day(20.0), PAR, 8.0, 2.0, 35.5, 35, optimised=False) is None
 
 
-async def test_controller_starts_and_stops_huawei(hass) -> None:
+@pytest.mark.parametrize("domain", ["huawei_solar", "huawei_solar_plus"])
+async def test_controller_starts_and_stops_huawei(hass, domain) -> None:
     from datetime import timedelta
     from types import SimpleNamespace
 
@@ -55,14 +57,14 @@ async def test_controller_starts_and_stops_huawei(hass) -> None:
 
     from custom_components.solar_forecast_free.night import NightDischarge
 
-    entry = MockConfigEntry(domain="huawei_solar")
+    entry = MockConfigEntry(domain=domain)
     entry.add_to_hass(hass)
     dev = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={("huawei_solar", "bat")}, model="Batteries"
+        config_entry_id=entry.entry_id, identifiers={(domain, "bat")}, model="Batteries"
     )
     er.async_get(hass).async_get_or_create(
         "sensor",
-        "huawei_solar",
+        domain,
         "soc",
         suggested_object_id="batteries_state_of_capacity",
         config_entry=entry,
@@ -73,8 +75,8 @@ async def test_controller_starts_and_stops_huawei(hass) -> None:
     async def svc(call):
         calls.append((call.service, dict(call.data)))
 
-    hass.services.async_register("huawei_solar", "forcible_discharge_soc", svc)
-    hass.services.async_register("huawei_solar", "stop_forcible_charge", svc)
+    hass.services.async_register(domain, "forcible_discharge_soc", svc)
+    hass.services.async_register(domain, "stop_forcible_charge", svc)
     state = {"soc": 70.0}
     opt = SimpleNamespace(
         hass=hass,

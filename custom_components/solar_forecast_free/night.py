@@ -39,7 +39,8 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-HUAWEI = "huawei_solar"
+# Huawei Solar and its fork Huawei Solar Plus (same services, other domain).
+HUAWEI_DOMAINS = ("huawei_solar", "huawei_solar_plus")
 DEFAULT_POWER_W = 3000
 STOP_BEFORE_SUNRISE = timedelta(minutes=30)
 
@@ -145,11 +146,18 @@ class NightDischarge:
                 return name, found
         return None
 
-    def _huawei_device(self) -> str | None:
-        if not self.opt.hass.services.has_service(HUAWEI, "forcible_discharge_soc"):
-            return None
+    def _huawei(self) -> tuple[str, str] | None:
+        """(integration domain, device id) of the Huawei battery, when its service exists."""
         ent = er.async_get(self.opt.hass).async_get(self.cfg.get(CONF_BAT_SOC_ENTITY) or "")
-        return ent.device_id if ent and ent.platform == HUAWEI and ent.device_id else None
+        if not ent or ent.platform not in HUAWEI_DOMAINS or not ent.device_id:
+            return None
+        if not self.opt.hass.services.has_service(ent.platform, "forcible_discharge_soc"):
+            return None
+        return ent.platform, ent.device_id
+
+    def _huawei_device(self) -> str | None:
+        hw = self._huawei()
+        return hw[1] if hw else None
 
     def power_w(self) -> int:
         v = self.cfg.get(CONF_NIGHT_POWER_W)
@@ -290,10 +298,11 @@ class NightDischarge:
 
     async def _huawei_start(self, target: float, power: int) -> int:
         """Start it; above the battery's maximum, start again at the maximum."""
-        data = {"device_id": self._huawei_device(), "target_soc": round(target)}
+        domain, device = self._huawei() or ("huawei_solar", None)
+        data = {"device_id": device, "target_soc": round(target)}
         try:
             await self.opt.hass.services.async_call(
-                HUAWEI, "forcible_discharge_soc", {**data, "power": power}, blocking=True
+                domain, "forcible_discharge_soc", {**data, "power": power}, blocking=True
             )
         except ValueError as err:
             m = re.search(r"more than (\d+)", str(err))
@@ -301,7 +310,7 @@ class NightDischarge:
                 raise
             power = int(m.group(1))
             await self.opt.hass.services.async_call(
-                HUAWEI, "forcible_discharge_soc", {**data, "power": power}, blocking=True
+                domain, "forcible_discharge_soc", {**data, "power": power}, blocking=True
             )
         return power
 
@@ -355,10 +364,10 @@ class NightDischarge:
             return
         try:
             if run["method"] == "huawei":
-                dev = self._huawei_device()
-                if dev and self.opt.hass.services.has_service(HUAWEI, "stop_forcible_charge"):
+                hw = self._huawei()
+                if hw and self.opt.hass.services.has_service(hw[0], "stop_forcible_charge"):
                     await self.opt.hass.services.async_call(
-                        HUAWEI, "stop_forcible_charge", {"device_id": dev}, blocking=True
+                        hw[0], "stop_forcible_charge", {"device_id": hw[1]}, blocking=True
                     )
             elif run["method"] not in ("script", "huawei"):
                 await self._recipe_stop(run.get("prev") or {})

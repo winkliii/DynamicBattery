@@ -73,6 +73,7 @@ def _is_limit_unit(c: _Candidate, words: tuple[str, ...]) -> bool:
 # grid: True = the grid power sensor is negative while exporting.
 SIGNS: dict[str, dict[str, bool]] = {
     "huawei_solar": {"battery": False, "grid": False},
+    "huawei_solar_plus": {"battery": False, "grid": False},
     "solarman": {"battery": True, "grid": True},
     "solarman_modbus": {"battery": True, "grid": True},
     "deye": {"battery": True, "grid": True},
