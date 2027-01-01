@@ -53,7 +53,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.22.0"
+VERSION = "0.23.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -390,9 +390,13 @@ def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
 
     found = strings.string_entities(hass)
     res = coord.orientation() if hasattr(coord, "orientation") else None
-    known = {s["voltage"]: s for s in (res or {}).get("strings", [])}
+
+    def key(s: dict[str, Any]) -> str:
+        return s.get("power") or s.get("voltage") or ""
+
+    known = {key(s): s for s in (res or {}).get("strings", [])}
     for s in found:
-        k = known.get(s["voltage"])
+        k = known.get(key(s))
         if k:
             s.update({x: k.get(x) for x in ("azimuth", "tilt", "share", "days")})
     return found

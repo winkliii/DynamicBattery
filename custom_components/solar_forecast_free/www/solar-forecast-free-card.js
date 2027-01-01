@@ -131,7 +131,7 @@ const TXT = {
       night_discharge_reserve_soc: ["Rezervă minimă dimineața (%)", "Bateria nu coboară sub atât la răsărit (pentru pene de curent / dimineață noroasă)."],
       night_discharge_start_hour: ["Începe de la ora", "După vârful de consum de seară. Se oprește cu 30 min înainte de răsărit."],
       night_discharge_power_w: ["Putere de descărcare (W)", "Gol = limita de injecție (sau 3000 W). Peste maximul bateriei se folosește maximul."],
-      night_discharge_method: ["Cum se pornește", "Automat: Huawei Solar (descărcare forțată până la %), altfel scripturile de mai jos."],
+      night_discharge_method: ["Cum se pornește", "Automat: Huawei Solar (descărcare forțată până la %); Victron (ESS cu setpoint negativ), Sungrow, FoxESS, SolarEdge, GoodWe (eco discharge), Solis (RC force) prin entitățile lor — setările de dinainte se pun înapoi dimineața; altfel scripturile de mai jos."],
       night_discharge_script_start: ["Script pornire (alte invertoare)", "Primește variabilele target_soc (%) și power_w (W)."],
       night_discharge_script_stop: ["Script oprire", "Readuce invertorul la funcționarea normală."],
       discharge_limit_entity: ["Limita de descărcare (pentru verificare)", "Number-ul cu puterea maximă de descărcare, ex. Huawei Maximum discharging power."],
@@ -280,7 +280,7 @@ const TXT = {
       night_discharge_reserve_soc: ["Minimum reserve in the morning (%)", "The battery does not go below this at sunrise (for power cuts / a cloudy morning)."],
       night_discharge_start_hour: ["Start from", "After the evening consumption peak. Stops 30 min before sunrise."],
       night_discharge_power_w: ["Discharge power (W)", "Empty = the export limit (or 3000 W). Above the battery's maximum, the maximum is used."],
-      night_discharge_method: ["How it is started", "Automatic: Huawei Solar (forcible discharge to %), else the scripts below."],
+      night_discharge_method: ["How it is started", "Automatic: Huawei Solar (forcible discharge to %); Victron (ESS negative setpoint), Sungrow, FoxESS, SolarEdge, GoodWe (eco discharge), Solis (RC force) through their own entities — the previous settings are put back in the morning; else the scripts below."],
       night_discharge_script_start: ["Start script (other inverters)", "Gets the variables target_soc (%) and power_w (W)."],
       night_discharge_script_stop: ["Stop script", "Puts the inverter back to normal."],
       discharge_limit_entity: ["Discharge limit (for the check)", "The number with the maximum discharging power, e.g. Huawei Maximum discharging power."],
@@ -340,7 +340,7 @@ const FIELDS = [
   ["night", "night_discharge_reserve_soc", { number: { min: 0, max: 90, step: 1, mode: "box", unit_of_measurement: "%" } }, 20],
   ["night", "night_discharge_start_hour", { number: { min: 0, max: 23, step: 1, mode: "box", unit_of_measurement: "h" } }, 22],
   ["night", "night_discharge_power_w", { number: { min: 100, max: 100000, step: 100, mode: "box", unit_of_measurement: "W" } }],
-  ["night", "night_discharge_method", { select: { mode: "dropdown", options: ["auto", "huawei", "script"] } }, "auto"],
+  ["night", "night_discharge_method", { select: { mode: "dropdown", options: ["auto", "huawei", "brand", "script"] } }, "auto"],
   ["night", "night_discharge_script_start", { entity: { domain: "script" } }],
   ["night", "night_discharge_script_stop", { entity: { domain: "script" } }],
   ["volt", "voltage_guard", { select: { mode: "dropdown", options: ["off", "auto", "manual"] } }, "off"],
@@ -1348,7 +1348,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const t = this._t, S = t.st, st = this._hass.states, strs = this._strs || [];
     if (!strs.length) return `<div class="strs m" style="font-size:12px;color:var(--secondary-text-color)">${S.none}</div>`;
     const fnow = this._wOf(this._entry?.entities?.power_now, false, null);
-    const vals = strs.map((x) => { const v = parseFloat(st[x.voltage]?.state), a = parseFloat(st[x.current]?.state); return { x, v, a, w: !isNaN(v) && !isNaN(a) ? v * a : NaN }; });
+    const vals = strs.map((x) => {
+      const v = parseFloat(st[x.voltage]?.state), a = parseFloat(st[x.current]?.state);
+      let w = !isNaN(v) && !isNaN(a) ? v * a : NaN;
+      if (x.power) { const ps = st[x.power]; const pw = parseFloat(ps?.state); if (!isNaN(pw)) w = pw * (ps.attributes.unit_of_measurement === "kW" ? 1000 : 1); }
+      return { x, v, a, w };
+    });
     const tot = vals.reduce((s, r) => s + (isNaN(r.w) ? 0 : r.w), 0);
     let grp = null, rows = "";
     vals.forEach((r) => {
@@ -1356,7 +1361,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       if (g !== grp) { grp = g; rows += `<tr class="grp"><td colspan="5">${esc(g || "—")}</td></tr>`; }
       const share = r.x.share !== null && r.x.share !== undefined ? r.x.share : tot > 0 && !isNaN(r.w) ? r.w / tot : NaN;
       const est = !isNaN(fnow) && !isNaN(share) ? fnow * share : NaN;
-      rows += `<tr><td data-ent="${esc(r.x.voltage)}" style="cursor:pointer">PV${r.x.index}<div class="m" style="font-size:11px">${isNaN(r.v) ? "" : Math.round(r.v) + " V · "}${isNaN(r.a) ? "" : fmtN(r.a, 2) + " A"}</div></td><td class="n"><b>${isNaN(r.w) ? "–" : fmtW(r.w)}</b></td><td class="n">${isNaN(share) ? "–" : Math.round(share * 100) + "%"}</td><td class="n">${isNaN(est) ? "–" : fmtW(est)}</td><td class="n">${r.x.azimuth !== null && r.x.azimuth !== undefined ? `${r.x.azimuth}° / ${r.x.tilt}°` : "–"}</td></tr>`;
+      rows += `<tr><td data-ent="${esc(r.x.power || r.x.voltage)}" style="cursor:pointer">PV${r.x.index}<div class="m" style="font-size:11px">${isNaN(r.v) ? "" : Math.round(r.v) + " V · "}${isNaN(r.a) ? "" : fmtN(r.a, 2) + " A"}</div></td><td class="n"><b>${isNaN(r.w) ? "–" : fmtW(r.w)}</b></td><td class="n">${isNaN(share) ? "–" : Math.round(share * 100) + "%"}</td><td class="n">${isNaN(est) ? "–" : fmtW(est)}</td><td class="n">${r.x.azimuth !== null && r.x.azimuth !== undefined ? `${r.x.azimuth}° / ${r.x.tilt}°` : "–"}</td></tr>`;
     });
     return `<div class="strs"><b>${S.title}</b><table><tr><th></th><th class="n">${S.power}</th><th class="n">${S.share}</th><th class="n">${S.est}</th><th class="n">${S.orient}</th></tr>${rows}</table><div class="m" style="font-size:12px;color:var(--secondary-text-color);margin-top:6px">${S.hint}</div></div>`;
   }

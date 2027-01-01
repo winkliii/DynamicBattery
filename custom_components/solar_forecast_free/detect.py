@@ -91,6 +91,18 @@ INVERTER_PLATFORMS = set(SIGNS) | {
     "enphase_envoy",
     "growatt_server",
     "solaredge",
+    "solaredge_modbus_multi",
+    "foxess_modbus",
+    "sungrow_modbus",
+    "sungrow",
+    "sofar",
+    "saj",
+    "growatt_local",
+    "solax",
+    "opendtu",
+    "hoymiles",
+    "apsystems",
+    "modbus",  # inverters read with Home Assistant's own Modbus (e.g. Sungrow yaml)
 }
 
 

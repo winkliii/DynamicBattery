@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+from datetime import timedelta
+
+from homeassistant.util import dt as dt_util
 
 from custom_components.solar_forecast_free.battery import (
     BatteryParams,
@@ -119,3 +122,79 @@ async def test_controller_does_nothing_when_off(hass) -> None:
     await nd.tick()
     assert nd.running is None
     assert nd.public()["method"] is None
+
+
+async def test_night_discharge_with_other_brands(hass) -> None:
+    """Sungrow and Victron: the brand's own entities, and put back afterwards."""
+    from types import SimpleNamespace
+
+    from custom_components.solar_forecast_free import night as N
+
+    calls = []
+
+    async def sel(call):
+        calls.append(("select", call.data["entity_id"], call.data["option"]))
+        hass.states.async_set(
+            call.data["entity_id"],
+            call.data["option"],
+            hass.states.get(call.data["entity_id"]).attributes,
+        )
+
+    async def num(call):
+        calls.append(("number", call.data["entity_id"], call.data["value"]))
+
+    hass.services.async_register("select", "select_option", sel)
+    hass.services.async_register("number", "set_value", num)
+    hass.states.async_set(
+        "select.ems_mode",
+        "Self-consumption mode (default)",
+        {"options": ["Self-consumption mode (default)", "Forced mode", "External EMS"]},
+    )
+    hass.states.async_set(
+        "select.battery_forced_charge_discharge",
+        "Stop (default)",
+        {"options": ["Stop (default)", "Forced charge", "Forced discharge"]},
+    )
+    hass.states.async_set(
+        "number.battery_forced_charge_discharge_power",
+        "0",
+        {"unit_of_measurement": "W", "max": 5000},
+    )
+    opt = SimpleNamespace(
+        hass=hass,
+        cfg={"night_discharge_power_w": 6000},
+        soc_now=lambda: 80,
+        _notify=lambda: None,
+        params=SimpleNamespace(capacity_kwh=10),
+    )
+    nd = N.NightDischarge(opt)
+    assert nd.method() == "sungrow"
+    await nd.start(30, dt_util.utcnow() + timedelta(hours=5), "2027-06-01")
+    assert calls == [
+        ("select", "select.ems_mode", "Forced mode"),
+        ("select", "select.battery_forced_charge_discharge", "Forced discharge"),
+        ("number", "number.battery_forced_charge_discharge_power", 5000.0),  # kept under its max
+    ]
+    assert nd.running["power_w"] == 5000
+    calls.clear()
+    await nd.stop("done")
+    assert calls == [
+        ("number", "number.battery_forced_charge_discharge_power", 0.0),
+        ("select", "select.battery_forced_charge_discharge", "Stop (default)"),
+        ("select", "select.ems_mode", "Self-consumption mode (default)"),
+    ]
+    for e in (
+        "select.ems_mode",
+        "select.battery_forced_charge_discharge",
+        "number.battery_forced_charge_discharge_power",
+    ):
+        hass.states.async_remove(e)
+    hass.states.async_set(
+        "number.victron_settings_ess_acpowersetpoint",
+        "50",
+        {"unit_of_measurement": "W", "min": -15000, "max": 15000},
+    )
+    calls.clear()
+    assert nd.method() == "victron"
+    await nd.start(30, dt_util.utcnow() + timedelta(hours=5), "2027-06-02")
+    assert calls == [("number", "number.victron_settings_ess_acpowersetpoint", -6000.0)]

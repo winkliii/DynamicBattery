@@ -17,7 +17,22 @@ from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
 
-STRING_RE = re.compile(r"(?:^|_)pv_?(\d{1,2})_(?:input_)?(voltage|current)$")
+# pv1_voltage, pv_1_input_current, mppt2_voltage, dc_1_power, string_3_current …
+STRING_RE = re.compile(
+    r"(?:^|_)(?:pv|mppt|dc|string|input)_?(\d{1,2})_(?:input_|dc_|pv_)?(voltage|current|power)$"
+)
+# … and pv_voltage_1, mppt_current_2, dc_power_3
+STRING_RE2 = re.compile(r"(?:^|_)(?:pv|mppt|dc|string)_(voltage|current|power)_?(\d{1,2})$")
+BAD = ("batter", "bus", "total", "grid", "ac_", "cell", "bms", "charger")
+
+
+def _match(object_id: str) -> tuple[int, str] | None:
+    for oid in (object_id, re.sub(r"_\d+$", "", object_id)):
+        if m := STRING_RE.search(oid):
+            return int(m.group(1)), m.group(2)
+        if m := STRING_RE2.search(oid):
+            return int(m.group(2)), m.group(1)
+    return None
 
 
 def _platforms() -> set[str]:
@@ -33,9 +48,9 @@ def _string_entries(hass: HomeAssistant) -> list[tuple[er.RegistryEntry, int, st
     for entry in reg.entities.values():
         if entry.domain != "sensor" or entry.platform not in plats:
             continue
-        m = STRING_RE.search(re.sub(r"_\d+$", "", entry.entity_id.split(".", 1)[1]))
-        if m and "batter" not in entry.entity_id:
-            out.append((entry, int(m.group(1)), m.group(2)))
+        m = _match(entry.entity_id.split(".", 1)[1])
+        if m and not any(b in entry.entity_id for b in BAD):
+            out.append((entry, m[0], m[1]))
     return out
 
 
@@ -46,12 +61,14 @@ def string_entities(hass: HomeAssistant) -> list[dict[str, Any]]:
     for entry, n, kind in _string_entries(hass):
         if entry.disabled_by is not None or hass.states.get(entry.entity_id) is None:
             continue
-        dev_key = entry.device_id or re.sub(r"_pv_?\d+_.*$", "", entry.entity_id)
+        dev_key = entry.device_id or re.sub(
+            r"_(?:pv|mppt|dc|string|input)_?.*$", "", entry.entity_id
+        )
         item = pairs.setdefault((dev_key, n), {"index": n})
         item[kind] = entry.entity_id
         if entry.device_id and (d := devices.async_get(entry.device_id)):
             item["inverter"] = d.name_by_user or d.name or ""
-    out = [p for p in pairs.values() if "voltage" in p and "current" in p]
+    out = [p for p in pairs.values() if ("voltage" in p and "current" in p) or "power" in p]
     for p in out:
         p["name"] = f"{p.get('inverter') or 'Inverter'} PV{p['index']}"
     out.sort(key=lambda p: (p.get("inverter") or "", p["index"]))

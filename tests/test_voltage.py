@@ -7,6 +7,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import homeassistant.util.dt as dt_util
+import pytest
 
 from custom_components.solar_forecast_free import voltage as V
 
@@ -171,3 +172,108 @@ async def test_battery_takes_only_what_is_needed(hass) -> None:
     g.applied_w = 3000
     # 5.2 kW production − 0.7 kW house − 3 kW allowed into the grid = 1.5 kW (+10 %)
     assert abs(g.charge_needed_w() - 1650) < 1
+
+
+async def test_feed_limit_in_percent(hass) -> None:
+    calls = []
+
+    async def set_value(call):
+        calls.append(call.data["value"])
+
+    hass.services.async_register("number", "set_value", set_value)
+    hass.states.async_set(
+        "number.export_limit", "100", {"unit_of_measurement": "%", "min": 0, "max": 100}
+    )
+    opt = _opt(hass, feed_limit_entity="number.export_limit")
+    opt._inverter_kw = lambda: 10.0
+    g = V.VoltageGuard(opt)
+    assert g.feed_limit_w() == 10000
+    await g._set(4500)  # noqa: SLF001
+    assert calls == [45.0]
+
+
+@pytest.mark.parametrize(
+    ("platform", "ents", "volts", "feed"),
+    [
+        (
+            "goodwe",
+            [
+                ("sensor", "goodwe_on_grid_l1_voltage", "238", "V"),
+                ("sensor", "goodwe_pv1_voltage", "480", "V"),
+                ("number", "goodwe_grid_export_limit", "6000", "W"),
+                ("sensor", "goodwe_errors", "Normal", None),
+            ],
+            ["sensor.goodwe_on_grid_l1_voltage"],
+            "number.goodwe_grid_export_limit",
+        ),
+        (
+            "solarman",
+            [
+                ("sensor", "deye_grid_l1_voltage", "236", "V"),
+                ("sensor", "deye_grid_l2_voltage", "237", "V"),
+                ("number", "deye_grid_voltage_protection_high", "265", "V"),
+                ("number", "deye_grid_max_export_power", "8000", "W"),
+                ("sensor", "deye_device_alarm", "OK", None),
+            ],
+            ["sensor.deye_grid_l1_voltage", "sensor.deye_grid_l2_voltage"],
+            "number.deye_grid_max_export_power",
+        ),
+        (
+            "solaredge_modbus_multi",
+            [
+                ("sensor", "solaredge_i1_ac_voltage_an", "239", "V"),
+                ("sensor", "solaredge_i1_dc_voltage", "380", "V"),
+                ("number", "solaredge_i1_site_limit", "10000", "W"),
+                ("sensor", "solaredge_i1_status", "I_STATUS_MPPT", None),
+            ],
+            ["sensor.solaredge_i1_ac_voltage_an"],
+            "number.solaredge_i1_site_limit",
+        ),
+        (
+            "victron",
+            [
+                ("sensor", "victron_grid_l1_voltage", "233", "V"),
+                ("sensor", "victron_solarcharger_pv_voltage", "90", "V"),
+                ("number", "victron_settings_ess_maxfeedinpower", "5000", "W"),
+                ("sensor", "victron_vebus_error", "ok", None),
+            ],
+            ["sensor.victron_grid_l1_voltage"],
+            "number.victron_settings_ess_maxfeedinpower",
+        ),
+        (
+            "foxess_modbus",
+            [
+                ("sensor", "rvolt", "240", "V"),
+                ("sensor", "pv1_voltage", "400", "V"),
+                ("number", "export_power_limit", "6000", "W"),
+                ("sensor", "inverter_state", "On Grid", None),
+            ],
+            ["sensor.rvolt"],
+            "number.export_power_limit",
+        ),
+    ],
+)
+async def test_detects_other_brands(hass, platform, ents, volts, feed) -> None:
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain=platform)
+    entry.add_to_hass(hass)
+    reg = er.async_get(hass)
+    for dom, oid, state, unit in ents:
+        reg.async_get_or_create(dom, platform, oid, suggested_object_id=oid, config_entry=entry)
+        hass.states.async_set(f"{dom}.{oid}", state, {"unit_of_measurement": unit} if unit else {})
+    found = V.detect(hass, {platform})
+    assert found["grid_voltage_entities"] == volts
+    assert found["feed_limit_entity"] == feed
+    assert found.get("inverter_status_entities")
+
+
+def test_trip_texts_of_other_brands() -> None:
+    assert V.is_trip("Grid overvoltage", "Normal")  # Solis
+    assert V.is_trip("ID01 Grid Overvoltage Protection", "Normal")  # Sofar
+    assert V.is_trip("AC Line U,V over voltage", "OK")  # Sunsynk
+    assert V.is_trip("ac_voltage_too_high", "running")  # Fronius
+    assert V.is_trip("AC_OVERVOLTAGE_OUT", "ok")  # Victron
+    assert not V.is_trip("PV Over Voltage", "Normal")  # DC side, not the grid
+    assert not V.is_trip("String Overvoltage", "Normal")

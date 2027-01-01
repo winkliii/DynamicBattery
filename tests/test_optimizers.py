@@ -97,3 +97,75 @@ async def test_finds_huawei_optimizers(hass) -> None:
         ("NS1", 450, "sensor.ns1_output_power", "sensor.ns1_total_energy"),
         ("NS2", 600, "sensor.ns2_output_power", "sensor.ns2_total_energy"),
     ]
+
+
+async def test_finds_microinverters_of_other_brands(hass) -> None:
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    devs, reg = dr.async_get(hass), er.async_get(hass)
+    env = MockConfigEntry(domain="enphase_envoy")
+    env.add_to_hass(hass)
+    for n in range(3):  # Enphase: one microinverter per panel, no Wp in the model
+        d = devs.async_get_or_create(
+            config_entry_id=env.entry_id,
+            identifiers={("enphase_envoy", f"m{n}")},
+            name=f"Inverter 12200{n}",
+            model="IQ7PLUS-72-2-INT",
+        )
+        reg.async_get_or_create(
+            "sensor",
+            "enphase_envoy",
+            f"m{n}",
+            suggested_object_id=f"inverter_12200{n}_power",
+            config_entry=env,
+            device_id=d.id,
+        )
+        hass.states.async_set(
+            f"sensor.inverter_12200{n}_power", "210", {"unit_of_measurement": "W"}
+        )
+    dtu = MockConfigEntry(domain="opendtu")
+    dtu.add_to_hass(hass)
+    for n in range(2):  # Hoymiles HM-1500: four panels on one microinverter
+        d = devs.async_get_or_create(
+            config_entry_id=dtu.entry_id,
+            identifiers={("opendtu", f"h{n}")},
+            name=f"HM{n}",
+            model="HM-1500",
+        )
+        for ch in range(1, 5):
+            oid = f"hm{n}_ch{ch}_power"
+            reg.async_get_or_create(
+                "sensor", "opendtu", oid, suggested_object_id=oid, config_entry=dtu, device_id=d.id
+            )
+        reg.async_get_or_create(
+            "sensor",
+            "opendtu",
+            f"hm{n}ac",
+            suggested_object_id=f"hm{n}_power",
+            config_entry=dtu,
+            device_id=d.id,
+        )
+    plug = MockConfigEntry(domain="shelly")
+    plug.add_to_hass(hass)
+    d = devs.async_get_or_create(
+        config_entry_id=plug.entry_id,
+        identifiers={("shelly", "p")},
+        name="Plug",
+        model="Plus Plug S",
+    )
+    reg.async_get_or_create(
+        "sensor",
+        "shelly",
+        "pp",
+        suggested_object_id="plug_power",
+        config_entry=plug,
+        device_id=d.id,
+    )
+    found = optimizers.find_optimizers(hass)
+    names = [o["name"] for o in found]
+    assert len([n for n in names if n.startswith("Inverter 12200")]) == 3
+    assert len([n for n in names if n.startswith("HM")]) == 8  # 2 × 4 channels
+    assert all(o["wp"] is None for o in found)
+    assert "Plug" not in names

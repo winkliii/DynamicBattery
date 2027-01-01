@@ -43,6 +43,50 @@ HUAWEI = "huawei_solar"
 DEFAULT_POWER_W = 3000
 STOP_BEFORE_SUNRISE = timedelta(minutes=30)
 
+# Forced discharge recipes of other brands, read from their integrations' own
+# entities. Each step: (domain, object_id pattern, value). For a select the value
+# is a pattern of the option to choose; for a number it is "power" (W, or the
+# negative of it for "-power"). When the night ends every entity gets back the
+# value it had before.
+RECIPES: dict[str, dict[str, Any]] = {
+    "victron": {
+        "steps": [("number", r"ess_acpowersetpoint", "-power")],
+    },
+    "sungrow": {
+        "steps": [
+            ("select", r"ems_mode", r"forced"),
+            ("select", r"battery_forced_charge_discharge$", r"discharge"),
+            ("number", r"battery_forced_charge_discharge_power", "power"),
+        ],
+    },
+    "foxess": {
+        "steps": [
+            ("select", r"(?:^|_)work_mode$", r"force.?discharge"),
+            ("number", r"force_discharge_power", "power"),
+        ],
+    },
+    "solaredge": {
+        "steps": [
+            ("select", r"storage_control_mode", r"remote"),
+            (
+                "select",
+                r"storage_(?:command|default)_mode",
+                r"maximi[sz]e export|discharge to maxim",
+            ),
+            ("number", r"storage_discharge_limit", "power"),
+        ],
+    },
+    "goodwe": {
+        "steps": [("select", r"(?:inverter_)?operation_mode", r"eco_discharge|eco discharge")],
+    },
+    "solis": {
+        "steps": [
+            ("select", r"rc_force(?:_battery)?_charge_?discharge", r"discharge"),
+            ("number", r"rc_force_battery_discharge_power", "power"),
+        ],
+    },
+}
+
 
 class NightDischarge:
     """Plans and runs the night discharge for one battery optimiser."""
@@ -65,13 +109,40 @@ class NightDischarge:
         return bool(self.cfg.get(CONF_NIGHT_DISCHARGE))
 
     def method(self) -> str | None:
-        """huawei | script | None (no way to discharge)."""
+        """huawei | <brand recipe> | script | None (no way to discharge)."""
         m = self.cfg.get(CONF_NIGHT_METHOD) or "auto"
-        if m in ("auto", "script") and self.cfg.get(CONF_NIGHT_SCRIPT_START):
-            if m == "script" or not self._huawei_device():
-                return "script"
+        if m == "script":
+            return "script" if self.cfg.get(CONF_NIGHT_SCRIPT_START) else None
         if m in ("auto", "huawei") and self._huawei_device():
             return "huawei"
+        if m in ("auto", "brand") and (r := self._recipe()):
+            return r[0]
+        if m == "auto" and self.cfg.get(CONF_NIGHT_SCRIPT_START):
+            return "script"
+        return None
+
+    def _recipe(self) -> tuple[str, list[tuple[str, str, str, str]]] | None:
+        """The first brand whose entities are all there: (name, [(domain, entity, value, kind)])."""
+        states = self.opt.hass.states
+        ids = {d: [s.entity_id for s in states.async_all(d)] for d in ("select", "number")}
+        for name, rec in RECIPES.items():
+            found = []
+            for domain, pat, value in rec["steps"]:
+                rx = re.compile(pat, re.IGNORECASE)
+                eid = next((e for e in ids[domain] if rx.search(e.split(".", 1)[1])), None)
+                if eid is None:
+                    break
+                if domain == "select":
+                    opts = states.get(eid).attributes.get("options") or []
+                    ov = re.compile(value, re.IGNORECASE)
+                    opt = next((o for o in opts if ov.search(str(o))), None)
+                    if opt is None:
+                        break
+                    found.append((domain, eid, opt, "option"))
+                else:
+                    found.append((domain, eid, value, "number"))
+            else:
+                return name, found
         return None
 
     def _huawei_device(self) -> str | None:
@@ -192,10 +263,13 @@ class NightDischarge:
             return
         power = self.power_w()
         try:
+            prev: dict[str, str] = {}
             if method == "huawei":
                 power = await self._huawei_start(target, power)
-            else:
+            elif method == "script":
                 await self._script(self.cfg[CONF_NIGHT_SCRIPT_START], target, power)
+            else:
+                prev, power = await self._recipe_start(power)
         except Exception as err:  # noqa: BLE001
             self.error = str(err)
             _LOGGER.warning("Night discharge could not start: %s", err)
@@ -209,6 +283,7 @@ class NightDischarge:
             "soc_start": self.opt.soc_now(),
             "at": dt_util.utcnow().isoformat(),
             "power_w": power,
+            "prev": prev,
         }
         _LOGGER.info("Night discharge started to %s %% (%s W, %s)", round(target), power, method)
         self.opt._notify()  # noqa: SLF001
@@ -230,6 +305,50 @@ class NightDischarge:
             )
         return power
 
+    async def _recipe_start(self, power: int) -> tuple[dict[str, str], int]:
+        """Set the brand's entities, keeping what they were (to give it back)."""
+        rec = self._recipe()
+        if rec is None:
+            raise RuntimeError("the discharge entities are gone")
+        hass, prev = self.opt.hass, {}
+        for domain, eid, value, kind in rec[1]:
+            st = hass.states.get(eid)
+            prev[eid] = st.state if st else ""
+            if kind == "option":
+                await hass.services.async_call(
+                    "select", "select_option", {"entity_id": eid, "option": value}, blocking=True
+                )
+                continue
+            watts = float(power)
+            hi = st.attributes.get("max") if st else None
+            unit = st.attributes.get("unit_of_measurement") if st else "W"
+            val = watts / 1000 if unit == "kW" else watts
+            if hi is not None:
+                val = min(val, float(hi))
+                power = int(val * 1000 if unit == "kW" else val)
+            if value == "-power":
+                lo = st.attributes.get("min") if st else None
+                val = -val if lo is None else max(-val, float(lo))
+            await hass.services.async_call(
+                domain, "set_value", {"entity_id": eid, "value": val}, blocking=True
+            )
+        return prev, power
+
+    async def _recipe_stop(self, prev: dict[str, str]) -> None:
+        hass = self.opt.hass
+        for eid, old in reversed(list(prev.items())):
+            if old in ("", "unknown", "unavailable"):
+                continue
+            domain = eid.split(".", 1)[0]
+            if domain == "select":
+                await hass.services.async_call(
+                    "select", "select_option", {"entity_id": eid, "option": old}, blocking=True
+                )
+            else:
+                await hass.services.async_call(
+                    domain, "set_value", {"entity_id": eid, "value": float(old)}, blocking=True
+                )
+
     async def stop(self, why: str = "manual") -> None:
         run = self.running
         if not run:
@@ -241,6 +360,8 @@ class NightDischarge:
                     await self.opt.hass.services.async_call(
                         HUAWEI, "stop_forcible_charge", {"device_id": dev}, blocking=True
                     )
+            elif run["method"] not in ("script", "huawei"):
+                await self._recipe_stop(run.get("prev") or {})
             elif self.cfg.get(CONF_NIGHT_SCRIPT_STOP):
                 await self._script(self.cfg[CONF_NIGHT_SCRIPT_STOP], run["target_soc"], 0)
         except Exception as err:  # noqa: BLE001

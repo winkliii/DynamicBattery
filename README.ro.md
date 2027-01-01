@@ -43,6 +43,16 @@ Home Assistant.
   „Calculează acum”. Contează și zilele parțial înnorate, prin orele lor senine, iar orele mereu
   mai slabe în zilele senine (un copac, un horn) sunt recunoscute ca umbră și lăsate deoparte,
   ca o umbră de dimineață să nu tragă rezultatul spre vest.
+* **Nu doar Huawei.** Entitățile se găsesc după numele lor în integrările Huawei, Solis, GoodWe,
+  Deye / Sofar (Solarman), Sunsynk, Growatt, Sungrow, SolarEdge, Victron, FoxESS, Fronius și SMA:
+  tensiunea rețelei, limita de injecție (în W sau în % din puterea invertorului), erorile
+  invertorului, puterea nominală și stringurile PV (PV1 / MPPT1 / DC1 / Input 1 …, cu senzorul
+  lor de putere când există). Date pe panou de la optimizatoare și microinvertoare de orice marcă
+  (Huawei, Tigo, SolarEdge, Enphase, Hoymiles / OpenDTU, APsystems, Deye micro…; câte un panou pe
+  fiecare canal la microinvertoarele cu mai multe panouri). Descărcarea de noapte pornește fără
+  scripturi la Huawei, Victron (setpoint ESS negativ), Sungrow (forced mode), FoxESS (force
+  discharge), SolarEdge (remote control), GoodWe (eco discharge) și Solis (RC force) și pune
+  dimineața înapoi setările de dinainte.
 * **Protecție la supratensiune AC** (oprită implicit, ⚙ Setări → 🔋 Baterie → ⚡): la capătul unei
   rețele slabe invertorul ridică tensiunea când injectează și se deconectează pe la 253 V.
   Protecția învață tensiunea la care iese invertorul tău (din starea / alarmele lui), cât ridică

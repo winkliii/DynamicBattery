@@ -42,6 +42,16 @@ PV model runs locally inside Home Assistant.
   in ⚙ Settings → ☀ Forecast → "Calculate now". Partly cloudy days count too, through their
   clear hours, and hours that are always weaker on clear days (a tree, a chimney) are
   recognised as shade and left out, so a morning shade does not pull the result west.
+* **Not only Huawei.** The entities are found by their names in the integrations of Huawei,
+  Solis, GoodWe, Deye / Sofar (Solarman), Sunsynk, Growatt, Sungrow, SolarEdge, Victron, FoxESS,
+  Fronius and SMA: grid voltage, feed-in limit (in W or in % of the inverter power), inverter
+  faults, rated power and the PV strings (PV1 / MPPT1 / DC1 / Input 1 …, with their power
+  sensor when there is one). Panel-level data from optimizers and microinverters of any brand
+  (Huawei, Tigo, SolarEdge, Enphase, Hoymiles / OpenDTU, APsystems, Deye micro…; one entry per
+  channel on multi-panel microinverters). Night discharge starts without scripts on Huawei,
+  Victron (negative ESS setpoint), Sungrow (forced mode), FoxESS (force discharge), SolarEdge
+  (remote control), GoodWe (eco discharge) and Solis (RC force), and puts the previous settings
+  back in the morning.
 * **AC overvoltage guard** (off by default, ⚙ Settings → 🔋 Battery → ⚡): at the end of a weak
   grid the inverter raises the voltage while it exports and disconnects at about 253 V. The guard
   learns the trip voltage of your inverter (from its state / alarms), how much the export raises

@@ -493,11 +493,14 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             for back in range(1, 15):
                 day = today - timedelta(days=back)
                 try:
-                    v = await self._actual_hours(day, s["voltage"])
-                    a = await self._actual_hours(day, s["current"])
+                    if s.get("power"):  # kW, from the string's own power sensor
+                        hrs = await self._actual_hours(day, s["power"])
+                    else:
+                        v = await self._actual_hours(day, s["voltage"])
+                        a = await self._actual_hours(day, s["current"])
+                        hrs = {k: v[k] * a[k] / 1000 for k in v if k in a}
                 except Exception:  # noqa: BLE001
                     continue
-                hrs = {k: v[k] * a[k] / 1000 for k in v if k in a}
                 if hrs:
                     series[day.isoformat()] = hrs
             one = [{"azimuth": 180, "tilt": 30, "kwp": 1.0, "name": s["name"]}]

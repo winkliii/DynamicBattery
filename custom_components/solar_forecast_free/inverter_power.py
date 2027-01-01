@@ -15,7 +15,14 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-RATED_WORDS = ("rated_power", "nominal_power", "rated_output_power", "rated_active_power")
+RATED_WORDS = (
+    "rated_power",
+    "nominal_power",
+    "nominal_active_power",
+    "rated_output",
+    "rated_active_power",
+    "power_max_capacity",
+)
 MAX_WORDS = ("maximum_active_power", "max_active_power", "p_max")
 BAD = ("batter", "grid", "export", "import", "meter", "charg", "feed", "load", "string", "pv_")
 HUBS = (

@@ -21,9 +21,20 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-OPT_MODEL = re.compile(r"(?:SUN2000-(\d{3,4})W-P|MERC-(\d{3,4})W)", re.IGNORECASE)
-POWER_END = ("_output_power", "_power")
-ENERGY_END = ("_total_energy", "_energy")
+# Panel-level devices: optimizers and microinverters (one device per panel, or
+# per channel on multi-panel microinverters). The number in the model is taken
+# as the panel power only where it really is one.
+OPT_MODEL = re.compile(
+    r"(?:SUN2000-(\d{3,4})W-P|MERC-(\d{3,4})W|\bTS4\b|TS4-|\bS[45]\d\d\b|\bP[3-9]\d\d\b"
+    r"|\bIQ[5-8]|\bM2[15]\d\b|\bHM[ST]?-\d|\bDS3|\bQS1|\bYC[16]\d\d|\bSUN-M\d|optimi[sz]er|micro.?inverter)",
+    re.IGNORECASE,
+)
+PANEL_WP = re.compile(r"SUN2000-(\d{3,4})W-P|MERC-(\d{3,4})W", re.IGNORECASE)
+CHANNEL = re.compile(r"(?:^|_)(?:ch|channel|pv|port|input|dc)_?(\d{1,2})_(?:dc_)?power$")
+POWER_END = ("_output_power", "_dc_power", "_power")
+ENERGY_END = ("_total_energy", "_lifetime_energy", "_yield_total", "_energy")
+MIN_SAME_MODEL = 4  # as many devices of one model with a power sensor = panel-level
+PANEL_MAX_W = 1000
 DAYS = 14
 GROUP_DIST = 0.06  # shape difference below which two panels face alike (5 % noise ≈ 0.045)
 SAME_AZ = 10  # groups fitted this close are one roof
@@ -32,50 +43,78 @@ WEAK = 0.8  # below this share of the group's typical panel = to be checked
 MIN_SUN_HOURS = 6
 
 
+def _power_sensors(hass: HomeAssistant, ents: list[Any]) -> list[str]:
+    """The panel power sensors of a device: each channel, else the one output power."""
+    sens = [e for e in ents if e.domain == "sensor"]
+    chans = sorted(
+        (e.entity_id for e in sens if CHANNEL.search(e.entity_id.split(".", 1)[1])),
+        key=lambda x: int(CHANNEL.search(x.split(".", 1)[1]).group(1)),
+    )
+    if len(chans) >= 2:
+        return chans
+    for end in POWER_END:
+        for e in sens:
+            if e.entity_id.endswith(end) and "reactive" not in e.entity_id:
+                st = hass.states.get(e.entity_id)
+                unit = (st.attributes.get("unit_of_measurement") if st else "") or "W"
+                if unit in ("W", "kW"):
+                    return [e.entity_id]
+    return []
+
+
 def find_optimizers(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Every optimizer device with a power sensor: [{device, name, power, energy, wp}]."""
+    """Every panel-level power sensor: [{device, name, power, energy, wp}].
+
+    Optimizers and microinverters of any brand: a known model (Huawei, Tigo,
+    SolarEdge, Enphase, Hoymiles, APsystems, Deye micro…), or at least
+    MIN_SAME_MODEL devices of the same model each with a power sensor. A
+    multi-panel microinverter gives one entry per channel. `wp` is the panel
+    power when the model tells it, else None (estimated from the data later).
+    """
     reg = er.async_get(hass)
     devs = dr.async_get(hass)
-    out = []
+    by_model: dict[str, list[Any]] = {}
     for dev in devs.devices.values():
-        m = OPT_MODEL.search(str(dev.model or ""))
-        if not m:
-            continue
-        ents = er.async_entries_for_device(reg, dev.id, include_disabled_entities=False)
-        power = next(
-            (
-                e.entity_id
-                for e in ents
-                if e.domain == "sensor" and e.entity_id.endswith(POWER_END[0])
-            ),
-            None,
-        ) or next(
-            (
-                e.entity_id
-                for e in ents
-                if e.domain == "sensor" and e.entity_id.endswith(POWER_END[1])
-            ),
-            None,
-        )
-        if not power:
-            continue
-        energy = next(
-            (
-                e.entity_id
-                for e in ents
-                if e.domain == "sensor" and e.entity_id.endswith(ENERGY_END)
-            ),
-            None,
-        )
-        out.append(
-            {
-                "device": dev.id,
-                "name": dev.name_by_user or dev.name or power,
-                "power": power,
-                "energy": energy,
-                "wp": int(m.group(1) or m.group(2)),
-            }
-        )
+        model = str(dev.model or "").strip()
+        if model and not re.search(
+            r"batter|luna|meter|dongle|emma|charger|gateway|envoy", model, re.I
+        ):
+            by_model.setdefault(model, []).append(dev)
+    out = []
+    known_total = sum(len(g) for m, g in by_model.items() if OPT_MODEL.search(m))
+    for model, group in by_model.items():
+        known = bool(OPT_MODEL.search(model))
+        if (known and known_total < 2) or (not known and len(group) < MIN_SAME_MODEL):
+            continue  # one device alone is no panel-level system
+        m = PANEL_WP.search(model)
+        wp = int(m.group(1) or m.group(2)) if m else None
+        for dev in group:
+            ents = er.async_entries_for_device(reg, dev.id, include_disabled_entities=False)
+            powers = _power_sensors(hass, ents)
+            if not powers or (not known and len(powers) > 8):
+                continue
+            energy = next(
+                (
+                    e.entity_id
+                    for e in ents
+                    if e.domain == "sensor" and e.entity_id.endswith(ENERGY_END)
+                ),
+                None,
+            )
+            name = dev.name_by_user or dev.name or powers[0]
+            for i, p in enumerate(powers, 1):
+                out.append(
+                    {
+                        "device": dev.id,
+                        "name": name if len(powers) == 1 else f"{name} · {i}",
+                        "power": p,
+                        "energy": energy if len(powers) == 1 else None,
+                        "wp": wp,
+                        "model": model,
+                    }
+                )
+    if len(out) < 2:
+        return []
     return sorted(out, key=lambda o: o["name"])
 
 
@@ -148,6 +187,15 @@ def group(shapes: dict[str, list[float]], limit: float = GROUP_DIST) -> list[lis
         final.setdefault(i, []).append(name)
     out = sorted((sorted(v) for v in final.values()), key=len, reverse=True)
     return out
+
+
+def _estimated_wp(series: dict[str, dict[str, float]]) -> int:
+    """Panel power guessed from the best hours seen (kW means → Wp, in 5 W steps)."""
+    vals = sorted(v for hrs in series.values() for v in hrs.values())
+    if not vals:
+        return 400
+    top = vals[int(len(vals) * 0.98)] * 1000 / 0.8  # rarely above 80 % of Wp in an hour
+    return int(min(max(round(top / 5) * 5, 100), PANEL_MAX_W))
 
 
 def _rms(a: list[float], b: list[float]) -> float:
@@ -226,7 +274,8 @@ def analyse(
             for p in members
         }
         plane = res["planes"][0] if res.get("planes") else {}
-        wp = [by_power[p]["wp"] for p in members]
+        wp = [by_power[p]["wp"] or _estimated_wp(data[p]) for p in members]
+        estimated = any(by_power[p]["wp"] is None for p in members)
         typical = sorted(energy.values())[len(energy) // 2] if energy else 0.0
         for p in members:
             if typical > 0 and energy[p] < WEAK * typical:
@@ -244,6 +293,7 @@ def analyse(
                 "panels": len(members),
                 "kwp": round(sum(wp) / 1000, 2),
                 "wp": max(set(wp), key=wp.count),
+                "wp_estimated": estimated,
                 "azimuth": plane.get("azimuth"),
                 "tilt": plane.get("tilt"),
                 "azimuth_pm": plane.get("azimuth_pm"),

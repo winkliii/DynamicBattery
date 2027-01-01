@@ -58,20 +58,68 @@ LOW_FOR_RESTORE_S = 600
 HOUR_DECAY = 0.995  # per sample in that hour (≈ 2 weeks of the same hour)
 RISK_SHARE = 0.15  # an hour with the voltage near the trip this often = risky
 MIN_HOUR_SAMPLES = 90  # ≈ 3 days of one sample a minute in that hour
-TRIP_WORDS = ("overvolt", "over voltage", "over-voltage", "supratens", "grid voltage", "u>")
+TRIP_WORDS = (
+    "overvolt",
+    "over voltage",
+    "over-voltage",
+    "supratens",
+    "grid voltage",
+    "u>",
+    "ov-g-v",
+    "voltage too high",
+    "voltage_too_high",
+    "outside permissible",
+    "outside_permissible",
+)
+DC_WORDS = ("pv ", "pv_", "string", "dc ", "dc_", "bus")  # DC overvoltage is not the grid
 OFF_WORDS = ("shutdown", "standby", "fault", "grid", "off", "disconnect", "detecting")
 
-VOLT_GOOD = re.compile(r"(grid|phase|line|a_b|b_c|c_a|ac_?voltage|l[123]_voltage|u_?[abc]\b)")
-VOLT_BAD = ("pv_", "batter", "dc_", "bus", "cell", "string", "mppt")
-FEED_GOOD = ("feed_grid_power", "feed_in_limit", "export_limit", "grid_export_limit", "max_export")
-STATUS_GOOD = ("device_status", "running_status", "inverter_state", "alarms", "alarm", "status")
+VOLT_GOOD = re.compile(
+    r"(grid|phase|line|a_b|b_c|c_a|ac_?voltage|voltage_ac|l[123]_voltage|voltage_l[123]"
+    r"|u_?[abc]\b|\b[rst]volt|inverter_voltage|meter_(?:ac_)?voltage|\bvac)"
+)
+VOLT_BAD = (
+    "pv_",
+    "batter",
+    "dc_",
+    "bus",
+    "cell",
+    "string",
+    "mppt",
+    "protection",
+    "tracker",
+    "solarcharger",
+)
+FEED_GOOD = (
+    "feed_grid_power",
+    "feed_in_limit",
+    "export_limit",
+    "export_power_limit",
+    "grid_export_limit",
+    "max_export",
+    "max_sell_power",
+    "maxfeedinpower",
+    "site_limit",
+)
+STATUS_GOOD = (
+    "device_status",
+    "running_status",
+    "inverter_state",
+    "inverter_status",
+    "alarms",
+    "alarm",
+    "fault",
+    "error",
+    "status",
+    "_state",
+)
 
 
 # ---------------------------------------------------------------------- find
 def detect(hass: HomeAssistant, platforms: set[str]) -> dict[str, Any]:
     """Grid voltage sensors, the feed-in limit number and the status / alarm sensors."""
     reg = er.async_get(hass)
-    volts, feeds, status = [], [], []
+    volts, feeds, feeds_pct, status = [], [], [], []
     for e in reg.entities.values():
         if e.disabled_by or e.platform not in platforms:
             continue
@@ -82,9 +130,11 @@ def detect(hass: HomeAssistant, platforms: set[str]) -> dict[str, Any]:
         if e.domain == "sensor" and unit == "V" and VOLT_GOOD.search(text):
             if not any(b in text for b in VOLT_BAD) and not re.search(r"sensor\.(ns|jv)\d", eid):
                 volts.append(eid)
-        elif e.domain == "number" and any(w in text for w in FEED_GOOD) and "percent" not in text:
+        elif e.domain == "number" and any(w in text for w in FEED_GOOD):
             if unit in ("W", "kW"):
                 feeds.append(eid)
+            elif unit == "%":
+                feeds_pct.append(eid)
         elif e.domain == "sensor" and any(w in eid for w in STATUS_GOOD):
             if re.search(r"sensor\.(ns|jv)\d", eid) or "batter" in eid or "charger" in eid:
                 continue
@@ -92,6 +142,7 @@ def detect(hass: HomeAssistant, platforms: set[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     if volts:
         out[CONF_GRID_VOLTAGE_ENTITIES] = sorted(volts)[:3]
+    feeds = feeds or feeds_pct  # in W preferred; a percentage of the rated power otherwise
     if feeds:
         with_state = [
             f
@@ -100,7 +151,7 @@ def detect(hass: HomeAssistant, platforms: set[str]) -> dict[str, Any]:
         ]
         out[CONF_FEED_LIMIT_ENTITY] = sorted(with_state or feeds)[0]
     if status:
-        out[CONF_INVERTER_STATUS_ENTITIES] = sorted(status)[:4]
+        out[CONF_INVERTER_STATUS_ENTITIES] = sorted(status)[:6]
     return out
 
 
@@ -158,7 +209,7 @@ def allowed_export_kw(volt: float, export_kw: float, k: float, v_max: float) -> 
 def is_trip(state: str | None, old: str | None) -> bool:
     """A status / alarm change that means the inverter left the grid for the voltage."""
     s = (state or "").lower()
-    if any(w in s for w in TRIP_WORDS):
+    if any(w in s for w in TRIP_WORDS) and not any(w in s for w in DC_WORDS):
         return True
     was_on = "on-grid" in (old or "").lower() or "running" in (old or "").lower()
     return was_on and "on-grid" not in s and any(w in s for w in OFF_WORDS)
@@ -273,6 +324,11 @@ class VoltageGuard:
         w = self.opt.export_w_now()
         return None if w is None else max(w, 0.0) / 1000
 
+    def _rated_w(self) -> float | None:
+        get = getattr(self.opt, "_inverter_kw", None)
+        kw = get() if callable(get) else None
+        return float(kw) * 1000 if kw else None
+
     def feed_limit_w(self) -> float | None:
         eid = self.cfg.get(CONF_FEED_LIMIT_ENTITY)
         st = self.opt.hass.states.get(eid or "")
@@ -281,6 +337,9 @@ class VoltageGuard:
         except (AttributeError, TypeError, ValueError):
             return None
         unit = st.attributes.get("unit_of_measurement")
+        if unit == "%":
+            rated = self._rated_w()
+            return v / 100 * rated if rated else None
         return v * 1000 if unit == "kW" else v
 
     # ----------------------------------------------------------- lifecycle
@@ -397,7 +456,17 @@ class VoltageGuard:
         st = self.opt.hass.states.get(eid or "")
         if not eid or st is None:
             return
-        value = watts / 1000 if st.attributes.get("unit_of_measurement") == "kW" else watts
+        unit = st.attributes.get("unit_of_measurement")
+        if unit == "%":
+            rated = self._rated_w()
+            if not rated:
+                raise ValueError("inverter power unknown: needed for a feed-in limit in %")
+            value = round(watts / rated * 100, 1)
+        else:
+            value = watts / 1000 if unit == "kW" else watts
+        hi = st.attributes.get("max")
+        if hi is not None:
+            value = min(value, float(hi))
         lo = st.attributes.get("min")
         if lo is not None:
             value = max(value, float(lo))
