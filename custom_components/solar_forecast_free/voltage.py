@@ -241,7 +241,10 @@ class VoltageGuard:
         self._low_since = None
         self._last_sample = None
         self._unsub: list[Any] = []
-        self.hours: dict[str, list[float]] = {}  # "HH" → [weight, near-trip weight, Σw·V0]
+        self.hours: dict[str, list[float]] = {}
+        self._auto: dict[str, Any] | None = (
+            None  # entities found automatically  # "HH" → [weight, near-trip weight, Σw·V0]
+        )
 
     # ----------------------------------------------------------- hours
     def _learn_hour(self, when: Any, volt: float, export_kw: float, k: float | None) -> None:
@@ -292,12 +295,26 @@ class VoltageGuard:
     def mode(self) -> str:
         return str(self.cfg.get(CONF_VOLT_MODE) or "off")
 
+    def _get(self, key: str) -> Any:
+        """The chosen entity, else the one found automatically (chosen wins)."""
+        v = self.cfg.get(key)
+        if v:
+            return v
+        if self._auto is None:
+            try:
+                from .detect import INVERTER_PLATFORMS  # noqa: PLC0415
+
+                self._auto = detect(self.opt.hass, INVERTER_PLATFORMS)
+            except Exception:  # noqa: BLE001
+                self._auto = {}
+        return self._auto.get(key)
+
     def volt_entities(self) -> list[str]:
-        v = self.cfg.get(CONF_GRID_VOLTAGE_ENTITIES) or []
+        v = self._get(CONF_GRID_VOLTAGE_ENTITIES) or []
         return [v] if isinstance(v, str) else list(v)
 
     def status_entities(self) -> list[str]:
-        v = self.cfg.get(CONF_INVERTER_STATUS_ENTITIES) or []
+        v = self._get(CONF_INVERTER_STATUS_ENTITIES) or []
         return [v] if isinstance(v, str) else list(v)
 
     def trip_v(self) -> float:
@@ -330,7 +347,7 @@ class VoltageGuard:
         return float(kw) * 1000 if kw else None
 
     def feed_limit_w(self) -> float | None:
-        eid = self.cfg.get(CONF_FEED_LIMIT_ENTITY)
+        eid = self._get(CONF_FEED_LIMIT_ENTITY)
         st = self.opt.hass.states.get(eid or "")
         try:
             v = float(st.state)
@@ -452,7 +469,7 @@ class VoltageGuard:
         await self._set(target)
 
     async def _set(self, watts: float) -> None:
-        eid = self.cfg.get(CONF_FEED_LIMIT_ENTITY)
+        eid = self._get(CONF_FEED_LIMIT_ENTITY)
         st = self.opt.hass.states.get(eid or "")
         if not eid or st is None:
             return
@@ -555,7 +572,7 @@ class VoltageGuard:
         k = self.model.k
         return {
             "mode": self.mode(),
-            "configured": bool(self.volt_entities() and self.cfg.get(CONF_FEED_LIMIT_ENTITY)),
+            "configured": bool(self.volt_entities() and self._get(CONF_FEED_LIMIT_ENTITY)),
             "voltage": self.voltage(),
             "trip_v": self.trip_v(),
             "trip_learned": learned_trip([t["v"] for t in self.trips]),
@@ -569,8 +586,9 @@ class VoltageGuard:
             "suggested_w": self.suggested_w,
             "active": self.active,
             "avoided": self.avoided,
-            "feed_entity": self.cfg.get(CONF_FEED_LIMIT_ENTITY),
+            "feed_entity": self._get(CONF_FEED_LIMIT_ENTITY),
             "risk_hours": self.risk_hours(),
+            "volt_entities": self.volt_entities(),
             "charge_w": self._safe_charge(),
         }
 

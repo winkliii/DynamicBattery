@@ -277,3 +277,29 @@ def test_trip_texts_of_other_brands() -> None:
     assert V.is_trip("AC_OVERVOLTAGE_OUT", "ok")  # Victron
     assert not V.is_trip("PV Over Voltage", "Normal")  # DC side, not the grid
     assert not V.is_trip("String Overvoltage", "Normal")
+
+
+async def test_guard_finds_the_entities_without_settings(hass) -> None:
+    """After an update the settings have no voltage entities yet: found anyway."""
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    reg = er.async_get(hass)
+    for dom, oid, state, unit in (
+        ("sensor", "inverter_a_b_line_voltage", "231", "V"),
+        ("number", "emma_maximum_feed_grid_power_2", "7200", "W"),
+    ):
+        reg.async_get_or_create(
+            dom, "huawei_solar", oid, suggested_object_id=oid, config_entry=entry
+        )
+        hass.states.async_set(f"{dom}.{oid}", state, {"unit_of_measurement": unit})
+    opt = _opt(hass)
+    opt.cfg = {}
+    g = V.VoltageGuard(opt)
+    pub = g.public()
+    assert pub["configured"] is True
+    assert pub["mode"] == "off"
+    assert pub["volt_entities"] == ["sensor.inverter_a_b_line_voltage"]
+    assert g.feed_limit_w() == 7200

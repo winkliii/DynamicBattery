@@ -1170,8 +1170,8 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
   _updVolt($) {
     const box = $("vgt"); if (!box) return;
     const g = this._entry?.battery?.voltage, L = this._t.vg;
-    if (!g || (!g.configured && g.mode === "off")) { box.style.display = "none"; return; }
-    const st = this._hass.states, ent = this._entry.settings?.grid_voltage_entities || [];
+    if (!g) { box.style.display = "none"; return; }
+    const st = this._hass.states, ent = g.volt_entities || this._entry.settings?.grid_voltage_entities || [];
     const vs = (Array.isArray(ent) ? ent : [ent]).map((e) => parseFloat(st[e]?.state)).filter((x) => !isNaN(x));
     const v = vs.length ? Math.max(...vs) : g.voltage;
     const fe = g.feed_entity && st[g.feed_entity], fw = fe ? parseFloat(fe.state) * (fe.attributes.unit_of_measurement === "kW" ? 1000 : 1) : g.feed_limit_w;
