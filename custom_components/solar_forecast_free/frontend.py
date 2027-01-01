@@ -34,6 +34,7 @@ from .const import (
     CONF_TEMP_COEFF,
     CONF_TILT,
     CONF_UPDATE_MINUTES,
+    CONF_VOLT_MODE,
     DEFAULT_ALBEDO,
     DEFAULT_ENSEMBLE_MODELS,
     DEFAULT_FORECAST_DAYS,
@@ -52,7 +53,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.21.0"
+VERSION = "0.22.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -101,6 +102,7 @@ async def async_setup_frontend(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_approve_test)
     websocket_api.async_register_command(hass, ws_orientation)
     websocket_api.async_register_command(hass, ws_night)
+    websocket_api.async_register_command(hass, ws_voltage)
 
 
 async def async_register_panel(hass: HomeAssistant, entry: SolarForecastConfigEntry) -> None:
@@ -394,6 +396,41 @@ def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
         if k:
             s.update({x: k.get(x) for x in ("azimuth", "tilt", "share", "days")})
     return found
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/voltage",
+        vol.Required("entry_id"): str,
+        vol.Optional("mode"): vol.In(["off", "auto", "manual"]),
+        vol.Optional("feed_w"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1_000_000)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_voltage(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Voltage guard: switch the mode, or set the feed-in limit by hand (manual mode)."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    optimizer = getattr(getattr(entry, "runtime_data", None), "optimizer", None)
+    if entry is None or entry.domain != DOMAIN or optimizer is None:
+        connection.send_error(msg["id"], "not_found", "Entry not found")
+        return
+    if "feed_w" in msg:
+        try:
+            await optimizer.voltage.set_by_hand(msg["feed_w"])
+        except Exception as err:  # noqa: BLE001
+            connection.send_error(msg["id"], "failed", str(err))
+            return
+    if "mode" in msg:
+        if msg["mode"] == "off":
+            await optimizer.voltage.async_restore()
+        current = entry_settings(entry)
+        options = {k: current[k] for k in OPTION_KEYS if k in current}
+        options[CONF_VOLT_MODE] = msg["mode"]
+        hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], optimizer.voltage.public())
 
 
 @websocket_api.websocket_command(

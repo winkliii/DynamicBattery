@@ -902,6 +902,11 @@ def detect_entities(hass: HomeAssistant) -> dict[str, Any]:
     if extras:
         found[CONF_EXTRA_LOADS] = [c.entity_id for c, _ in extras]
         why[CONF_EXTRA_LOADS] = ", ".join(sorted({w for _, w in extras}))
+    from .voltage import detect as detect_voltage  # noqa: PLC0415
+
+    for key, value in detect_voltage(hass, INVERTER_PLATFORMS).items():
+        found.setdefault(key, value)
+        why.setdefault(key, "grid voltage / feed-in limit")
     return {
         "found": found,
         "why": why,

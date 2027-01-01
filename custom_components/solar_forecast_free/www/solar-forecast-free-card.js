@@ -26,6 +26,7 @@ const TXT = {
     fcThr: "Prag prognoză zilnică", fcThrD: "sub această prognoză nu intervine",
     pv: { title: "Producție solară", today: "azi", fcNow: "prognoză acum", more: (n) => `${n} invertoare ›`, page: (n) => `Invertoarele (${n})`, all: "Toate invertoarele", n: (i) => `Invertorul ${i}`, power: "Putere acum", yield: "Produs azi", share: "Din total", of: (k) => `din ${k} kW`, none: "nu produce acum", hint: "Arăt doar ce dă fiecare invertor; o valoare lipsă înseamnă că invertorul n-o trimite." },
     hs: { title: "Consum casă", total: (w) => `total cu mașina ${w}`, fromPv: (p) => `${p}% acoperit de panouri`, noCar: "fără mașină", model: (kw, d) => `prognoză acum ${kw} kW · învățat din ${d} zile`, better: (p) => `cu ${p}% mai precis decât valoarea fixă`, fixed: (kw) => `se folosește valoarea fixă ${kw} kW`, few: "prea puțin istoric pentru învățare", notBetter: "istoricul nu prezice mai bine decât valoarea fixă", next: "Consumul așteptat în următoarele 24 de ore" },
+    vg: { title: "⚡ Tensiunea rețelei", now: (v, t) => `${v} V acum · prag ${t} V`, active: (v, kw) => `Tensiunea e aproape de prag: injecția e limitată la <b>${kw} kW</b>.`, would: (kw) => `Aș limita injecția la <b>${kw} kW</b>.`, apply: "Aplică", ok: "Tensiunea e departe de prag — injecția nu e limitată.", learned: (t, n) => `Prag învățat ${t} V (din ${n} deconectări)`, def: "Prag 253 V (implicit, încă n-a văzut o deconectare)", manualT: "Prag scris de mână", rise: (k, n) => `Injecția ridică tensiunea cu ${k} V la fiecare kW (din ${n} măsurători).`, riseNo: (n) => `Învăț cât ridică injecția tensiunea (${n} măsurători până acum).`, avoided: (n) => `Deconectări evitate: ${n}.`, modes: { off: "Oprit", auto: "Automat", manual: "Manual" }, feed: (kw) => `Limita de injecție acum: ${kw} kW`, setup: "Alege senzorul de tensiune și limita de injecție în ⚙ Setări → 🔋 Baterie.", risk: (h) => `Ore cu tensiune mare, învățate: ${h} — injecția scade din timp.`, charge: (kw) => `Bateria ia ${kw} kW din ce nu mai intră în rețea.` },
     ng: { running: (t, s0, u) => `🌙 Descarc bateria în rețea până la <b>${t}%</b> (pornit de la ${s0}%), se oprește cel târziu la ${u}.`, stop: "Oprește acum", plan: (h, t, e) => `🌙 La noapte, de la ${h}: descarc în rețea până la <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Mâine s-ar tăia ${a} kWh din panouri; așa doar ${b} kWh.`, suggest: (a) => `🌙 Mâine s-ar tăia ${a} kWh din panouri pentru că bateria e încă plină de azi. Descărcarea noaptea în rețea ar elibera locul.`, enable: "Activează descărcarea de noapte", saving: "Se salvează…", last: (e) => `Azi-noapte am dat în rețea ${e} kWh din baterie.`, noMethod: "Descărcarea de noapte e pornită, dar nu știu cum s-o comand: integrarea Huawei Solar nu e găsită pentru bateria asta și nu e ales un script de pornire.", err: "Descărcarea de noapte n-a pornit: " },
     op: { title: (n) => `🔲 Panourile după optimizatoare (${n} optimizatoare)`, group: (i, n, wp, kwp) => `Grupul ${i}: ${n} panouri × ${wp} W = ${kwp} kWp`, weak: "De verificat (produc mai puțin decât restul grupului — umbră, murdărie sau optimizator):", use: "Pune grupurile în câmpurile de panouri", used: "Grupurile sunt puse în câmpurile de mai jos — verifică-le și apasă Salvează.", few: "Încă prea puține ore cu soare în ultimele 2 săptămâni.", nodata: "Optimizatoarele n-au încă istoric în Home Assistant.", err: "Gruparea n-a mers: ", plane: (i, n) => `Grupul ${i} (${n} panouri)`, shade: "umbră" },
     or: { title: "🧭 Orientarea din producție", found: (n) => `Din producția a ${n} zile cu soare, panourile par orientate altfel decât în prognoză:`, apply: "Aplică în prognoză", dismiss: "Ignoră", run: "Calculează acum", running: "Calculez (câteva secunde)…", applied: "Aplicat — prognoza se reface.", none: "Încă nu am calculat. Am nevoie de cel puțin 3 zile senine din ultimele 2 săptămâni (o fac singur în fiecare seară).", few: (n) => `Doar ${n} zile senine din ultimele 2 săptămâni; am nevoie de cel puțin 3.`, good: (n) => `Orientarea din prognoză se potrivește cu producția (${n} zile senine).`, small: (n) => `Diferență mică față de prognoză (${n} zile senine) — nu merită schimbat.`, help: "Compar forma producției din zilele senine cu cea calculată pentru multe orientări; sar orele în care invertorul e la limită.", better: (p) => `potrivire cu ${p}% mai bună`, days: (a, b) => `${a} zile senine${b ? ` + ${b} parțial senine (doar orele senine)` : ""}`, shade: (h) => `Ore cu umbră recunoscute și lăsate deoparte: ${h}.`, err: "Nu am putut calcula: ", noSensor: "Lipsește senzorul de producție (puterea PV sau senzorul de calibrare)." },
@@ -73,7 +74,7 @@ const TXT = {
     batteryOf: "bateria de pe",
     other: "Altele găsite:",
     detail: (n, a, h) => ` · bateriei îi lipsesc ${n} kWh, disponibil ${a} kWh, apus în ${h} h`,
-    sections: { ent: "Entități", par: "Parametri", night: "🌙 Descărcare noaptea în rețea", gain: "Câștig (opțional)" },
+    sections: { ent: "Entități", par: "Parametri", night: "🌙 Descărcare noaptea în rețea", volt: "⚡ Protecție la supratensiune (AC)", gain: "Câștig (opțional)" },
     tabF: "☀ Prognoză", tabB: "🔋 Baterie",
     chk: {
       title: "🧪 Verificarea sensurilor (la instalare)",
@@ -120,6 +121,12 @@ const TXT = {
       backup_soc_entity: ["Rezervă pentru backup (opțional)", "Setarea invertorului, în %: ex. Huawei Backup power SOC."],
       min_soc_entity: ["Descărcare minimă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Încărcare maximă (opțional)", "Setarea invertorului, în %: ex. Huawei End-of-charge SOC. Bateria se socotește plină aici."],
+      voltage_guard: ["Mod", "Oprit · Automat (scade singur limita de injecție când tensiunea se apropie de prag) · Manual (doar arată ce ar face)."],
+      grid_voltage_entities: ["Tensiunea rețelei", "Senzorii de tensiune AC ai invertorului (la trifazat toate fazele; se ia cea mai mare)."],
+      feed_limit_entity: ["Limita de injecție", "Number-ul cu puterea maximă injectată în rețea, ex. Huawei EMMA Maximum feed grid power."],
+      inverter_status_entities: ["Starea / alarmele invertorului", "Din ele învăț tensiunea la care invertorul iese din rețea."],
+      voltage_trip_v: ["Prag de deconectare (V)", "Gol = învățat singur (253 V până vede o deconectare)."],
+      voltage_margin_v: ["Rezervă sub prag (V)", "Cât sub prag începe să scadă injecția."],
       night_discharge: ["Descarcă bateria în rețea noaptea, înaintea zilelor cu producție tăiată", "Seara calculează cât trebuie să-ți rămână până la răsărit (consumul de noapte + rezerva) și dă restul în rețea, doar dacă mâine bateria s-ar umple și invertorul / limita de injecție ar tăia din panouri. Încărcarea dinamică de zi rămâne."],
       night_discharge_reserve_soc: ["Rezervă minimă dimineața (%)", "Bateria nu coboară sub atât la răsărit (pentru pene de curent / dimineață noroasă)."],
       night_discharge_start_hour: ["Începe de la ora", "După vârful de consum de seară. Se oprește cu 30 min înainte de răsărit."],
@@ -168,6 +175,7 @@ const TXT = {
     fcThr: "Daily forecast threshold", fcThrD: "does nothing below this forecast",
     pv: { title: "Solar production", today: "today", fcNow: "forecast now", more: (n) => `${n} inverters ›`, page: (n) => `Inverters (${n})`, all: "All inverters", n: (i) => `Inverter ${i}`, power: "Power now", yield: "Produced today", share: "Of the total", of: (k) => `of ${k} kW`, none: "not producing now", hint: "Only what each inverter reports is shown; a missing value means the inverter does not send it." },
     hs: { title: "House consumption", total: (w) => `total with the car ${w}`, fromPv: (p) => `${p}% covered by the panels`, noCar: "without the car", model: (kw, d) => `expected now ${kw} kW · learned from ${d} days`, better: (p) => `${p}% more accurate than the fixed value`, fixed: (kw) => `the fixed value ${kw} kW is used`, few: "too little history to learn from", notBetter: "the history does not predict better than the fixed value", next: "Expected consumption in the next 24 hours" },
+    vg: { title: "⚡ Grid voltage", now: (v, t) => `${v} V now · trip ${t} V`, active: (v, kw) => `The voltage is near the trip: the feed-in is limited to <b>${kw} kW</b>.`, would: (kw) => `I would limit the feed-in to <b>${kw} kW</b>.`, apply: "Apply", ok: "The voltage is far from the trip — the feed-in is not limited.", learned: (t, n) => `Learned trip ${t} V (from ${n} trips)`, def: "Trip 253 V (default, no trip seen yet)", manualT: "Trip typed in", rise: (k, n) => `The feed-in raises the voltage by ${k} V per kW (from ${n} samples).`, riseNo: (n) => `Learning how much the feed-in raises the voltage (${n} samples so far).`, avoided: (n) => `Trips avoided: ${n}.`, modes: { off: "Off", auto: "Automatic", manual: "Manual" }, feed: (kw) => `Feed-in limit now: ${kw} kW`, setup: "Choose the voltage sensor and the feed-in limit in ⚙ Settings → 🔋 Battery.", risk: (h) => `High-voltage hours, learned: ${h} — the feed-in goes down in advance.`, charge: (kw) => `The battery takes ${kw} kW of what no longer goes into the grid.` },
     ng: { running: (t, s0, u) => `🌙 Discharging the battery into the grid down to <b>${t}%</b> (started at ${s0}%), stops at the latest at ${u}.`, stop: "Stop now", plan: (h, t, e) => `🌙 Tonight, from ${h}: discharge into the grid down to <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Tomorrow ${a} kWh of the panels would be cut; this way only ${b} kWh.`, suggest: (a) => `🌙 Tomorrow ${a} kWh of the panels would be cut because the battery is still full from today. Discharging into the grid at night would free the room.`, enable: "Turn on the night discharge", saving: "Saving…", last: (e) => `Last night ${e} kWh went from the battery into the grid.`, noMethod: "The night discharge is on, but I don't know how to command it: the Huawei Solar integration is not found for this battery and no start script is chosen.", err: "The night discharge did not start: " },
     op: { title: (n) => `🔲 Panels from the optimizers (${n} optimizers)`, group: (i, n, wp, kwp) => `Group ${i}: ${n} panels × ${wp} W = ${kwp} kWp`, weak: "To check (they produce less than the rest of their group — shade, dirt or the optimizer):", use: "Put the groups into the panel planes", used: "The groups are in the planes below — check them and press Save.", few: "Still too few sunny hours in the last 2 weeks.", nodata: "The optimizers have no history in Home Assistant yet.", err: "Grouping failed: ", plane: (i, n) => `Group ${i} (${n} panels)`, shade: "shade" },
     or: { title: "🧭 Orientation from production", found: (n) => `From the production of ${n} sunny days, the panels seem to face another way than in the forecast:`, apply: "Apply to the forecast", dismiss: "Dismiss", run: "Calculate now", running: "Calculating (a few seconds)…", applied: "Applied — the forecast is rebuilt.", none: "Not calculated yet. I need at least 3 clear days in the last 2 weeks (I do it on my own every evening).", few: (n) => `Only ${n} clear days in the last 2 weeks; I need at least 3.`, good: (n) => `The forecast's orientation matches the production (${n} clear days).`, small: (n) => `Small difference from the forecast (${n} clear days) — not worth changing.`, help: "The shape of the production on clear days is compared with the one calculated for many orientations; hours at the inverter limit are skipped.", better: (p) => `${p}% better fit`, days: (a, b) => `${a} clear days${b ? ` + ${b} partly clear (only their clear hours)` : ""}`, shade: (h) => `Shaded hours recognised and left out: ${h}.`, err: "Could not calculate: ", noSensor: "No production sensor (PV power or calibration sensor)." },
@@ -215,7 +223,7 @@ const TXT = {
     batteryOf: "the battery on",
     other: "Also found:",
     detail: (n, a, h) => ` · battery missing ${n} kWh, available ${a} kWh, sunset in ${h} h`,
-    sections: { ent: "Entities", par: "Parameters", night: "🌙 Night discharge into the grid", gain: "Gain (optional)" },
+    sections: { ent: "Entities", par: "Parameters", night: "🌙 Night discharge into the grid", volt: "⚡ AC overvoltage guard", gain: "Gain (optional)" },
     tabF: "☀ Forecast", tabB: "🔋 Battery",
     chk: {
       title: "🧪 Sign check (at installation)",
@@ -262,6 +270,12 @@ const TXT = {
       backup_soc_entity: ["Backup reserve (optional)", "Inverter setting in %: e.g. Huawei Backup power SOC."],
       min_soc_entity: ["Minimum discharge (optional)", "Inverter setting in %: e.g. Huawei End-of-discharge SOC."],
       max_soc_entity: ["Maximum charge (optional)", "Inverter setting in %: e.g. Huawei End-of-charge SOC. The battery counts as full here."],
+      voltage_guard: ["Mode", "Off · Automatic (lowers the feed-in limit by itself when the voltage nears the trip) · Manual (only shows what it would do)."],
+      grid_voltage_entities: ["Grid voltage", "The inverter's AC voltage sensors (all phases on three-phase; the highest is used)."],
+      feed_limit_entity: ["Feed-in limit", "The number with the maximum power fed into the grid, e.g. Huawei EMMA Maximum feed grid power."],
+      inverter_status_entities: ["Inverter state / alarms", "From them the voltage at which the inverter leaves the grid is learned."],
+      voltage_trip_v: ["Trip voltage (V)", "Empty = learned (253 V until a trip is seen)."],
+      voltage_margin_v: ["Margin below the trip (V)", "How far below the trip the feed-in starts going down."],
       night_discharge: ["Discharge the battery into the grid at night, before days whose production would be cut", "In the evening it works out how much must be left until sunrise (night consumption + reserve) and exports the rest, only if tomorrow the battery would fill and the inverter / export limit would cut the panels. The day's dynamic charging stays."],
       night_discharge_reserve_soc: ["Minimum reserve in the morning (%)", "The battery does not go below this at sunrise (for power cuts / a cloudy morning)."],
       night_discharge_start_hour: ["Start from", "After the evening consumption peak. Stops 30 min before sunrise."],
@@ -329,6 +343,12 @@ const FIELDS = [
   ["night", "night_discharge_method", { select: { mode: "dropdown", options: ["auto", "huawei", "script"] } }, "auto"],
   ["night", "night_discharge_script_start", { entity: { domain: "script" } }],
   ["night", "night_discharge_script_stop", { entity: { domain: "script" } }],
+  ["volt", "voltage_guard", { select: { mode: "dropdown", options: ["off", "auto", "manual"] } }, "off"],
+  ["volt", "grid_voltage_entities", { entity: { domain: "sensor", device_class: "voltage", multiple: true } }],
+  ["volt", "feed_limit_entity", { entity: { domain: "number" } }],
+  ["volt", "inverter_status_entities", { entity: { domain: "sensor", multiple: true } }],
+  ["volt", "voltage_trip_v", { number: { min: 230, max: 270, step: 0.1, mode: "box", unit_of_measurement: "V" } }],
+  ["volt", "voltage_margin_v", { number: { min: 0.5, max: 15, step: 0.5, mode: "box", unit_of_measurement: "V" } }, 3],
   ["gain", "pv_power_entity", { entity: { domain: "sensor", device_class: "power" } }],
   ["gain", "pv_energy_entity", { entity: { domain: "sensor", device_class: "energy" } }],
   ["gain", "extra_inverters", { custom: "inverters" }],
@@ -394,7 +414,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.vgt{border-color:var(--divider-color);background:transparent}.vgt.hot{border-color:#e24b4a;background:rgba(226,75,74,.10)}.vgt .vb{height:6px;border-radius:3px;background:var(--divider-color);margin:6px 0;position:relative;overflow:hidden}.vgt .vb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.vseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:8px;overflow:hidden;margin-top:6px}.vseg button{border:0;background:transparent;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}.vseg button.on{background:var(--primary-color);color:#fff}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .strs{margin-top:12px}.strs table{width:100%;border-collapse:collapse;font-size:13px}.strs th{font-weight:400;color:var(--secondary-text-color);text-align:left;padding:4px 6px}.strs td{padding:5px 6px;border-top:1px solid var(--divider-color)}.strs td.n{text-align:right;white-space:nowrap}.strs .grp td{font-weight:500;padding-top:10px;border-top:none}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
@@ -498,7 +518,7 @@ class SolarForecastFreeCard extends HTMLElement {
     r.innerHTML = `<style>${CSS}</style><div class="w">
 <ha-card>
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
-<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div><div class="orb ngt" id="ngt" style="display:none"></div>
+<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div><div class="orb ngt" id="ngt" style="display:none"></div><div class="orb vgt" id="vgt" style="display:none"></div>
 <div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div><div class="hsm" id="hsm"></div></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
@@ -581,6 +601,18 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       return;
     }
     if (has("bclose") || (p[0] && p[0].id === "bdlg")) { this._closeBats(); return; }
+    const vm = p.find((el) => el.dataset && el.dataset.vmode);
+    if (vm) {
+      const mode = vm.dataset.vmode, g = this._entry?.battery?.voltage;
+      this._hass.callWS({ type: "solar_forecast_free/voltage", entry_id: this._entry.entry_id, mode })
+        .then(() => { if (g) g.mode = mode; this._update(); setTimeout(() => { this._info = null; this._loadInfo(); }, 2500); });
+      return;
+    }
+    if (has("vgApply")) {
+      const g = this._entry?.battery?.voltage;
+      if (g && g.suggested_w !== null) this._hass.callWS({ type: "solar_forecast_free/voltage", entry_id: this._entry.entry_id, feed_w: g.suggested_w }).then((r) => { this._entry.battery.voltage = r; this._update(); });
+      return;
+    }
     if (has("ngOn")) {
       const cb = this.shadowRoot.getElementById("ngOn"), on = !!cb?.checked, n = this._entry?.battery?.night;
       if (cb) { cb.disabled = true; cb.parentElement.querySelector("span").textContent = this._t.ng.saving; }
@@ -687,6 +719,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     this._updPv($);
     this._updOrient($);
     this._updNight($);
+    this._updVolt($);
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -1134,6 +1167,39 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const u = String(s.attributes.unit_of_measurement || "kWh").toLowerCase();
     return u === "wh" ? v / 1000 : u === "mwh" ? v * 1000 : v;
   }
+  _updVolt($) {
+    const box = $("vgt"); if (!box) return;
+    const g = this._entry?.battery?.voltage, L = this._t.vg;
+    if (!g || (!g.configured && g.mode === "off")) { box.style.display = "none"; return; }
+    const st = this._hass.states, ent = this._entry.settings?.grid_voltage_entities || [];
+    const vs = (Array.isArray(ent) ? ent : [ent]).map((e) => parseFloat(st[e]?.state)).filter((x) => !isNaN(x));
+    const v = vs.length ? Math.max(...vs) : g.voltage;
+    const fe = g.feed_entity && st[g.feed_entity], fw = fe ? parseFloat(fe.state) * (fe.attributes.unit_of_measurement === "kW" ? 1000 : 1) : g.feed_limit_w;
+    const trip = g.trip_v, hot = v !== null && v !== undefined && v >= trip - g.margin - 1;
+    const parts = [`<b>${L.title}</b>`];
+    if (!g.configured) parts.push(`<div>${L.setup}</div>`);
+    else {
+      const pct = Math.max(0, Math.min(100, ((v - 220) / (trip - 220)) * 100));
+      parts.push(`<div>${L.now(fmtN(v, 1), fmtN(trip, 1))}</div><div class="vb"><span style="width:${pct}%;background:${hot ? "#e24b4a" : C.pv}"></span></div>`);
+      if (g.applied_w !== null && g.applied_w !== undefined) parts.push(`<div>${L.active(v, fmtN(g.applied_w / 1000, 1))}</div>`);
+      else if (g.mode === "manual" && hot && g.suggested_w !== null && g.suggested_w !== undefined) parts.push(`<div>${L.would(fmtN(g.suggested_w / 1000, 1))}${this._admin ? ` <button class="btn" id="vgApply">${L.apply}</button>` : ""}</div>`);
+      else if (!hot) parts.push(`<div class="m">${L.ok}</div>`);
+      if (g.charge_w) parts.push(`<div>${L.charge(fmtN(g.charge_w / 1000, 1))}</div>`);
+      if (!isNaN(fw)) parts.push(`<div class="m">${L.feed(fmtN(fw / 1000, 1))}</div>`);
+      if ((g.risk_hours || []).length) {
+        const hs = g.risk_hours.map(Number), rg = [];
+        hs.forEach((h, i) => { if (i && h === hs[i - 1] + 1) rg[rg.length - 1][1] = h + 1; else rg.push([h, h + 1]); });
+        parts.push(`<div class="m">${L.risk(rg.map(([a, b]) => `${String(a).padStart(2, "0")}:00–${String(b % 24).padStart(2, "0")}:00`).join(", "))}</div>`);
+      }
+      const tl = this._entry.settings?.voltage_trip_v ? L.manualT : g.trip_learned ? L.learned(fmtN(g.trip_learned, 1), (g.trips || []).length) : L.def;
+      parts.push(`<div class="m">${tl}. ${g.k_v_per_kw ? L.rise(fmtN(g.k_v_per_kw, 2), g.samples) : L.riseNo(g.samples)}${g.avoided ? " " + L.avoided(g.avoided) : ""}</div>`);
+    }
+    if (this._admin) parts.push(`<div class="vseg">${["off", "auto", "manual"].map((m) => `<button data-vmode="${m}" class="${g.mode === m ? "on" : ""}">${L.modes[m]}</button>`).join("")}</div>`);
+    box.style.display = ""; box.classList.toggle("hot", !!hot && g.configured);
+    const html = parts.join("");
+    if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+  }
+
   _updNight($) {
     const box = $("ngt"); if (!box) return;
     const n = this._entry?.battery?.night, L = this._t.ng;

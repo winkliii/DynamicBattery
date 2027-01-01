@@ -42,6 +42,15 @@ PV model runs locally inside Home Assistant.
   in ⚙ Settings → ☀ Forecast → "Calculate now". Partly cloudy days count too, through their
   clear hours, and hours that are always weaker on clear days (a tree, a chimney) are
   recognised as shade and left out, so a morning shade does not pull the result west.
+* **AC overvoltage guard** (off by default, ⚙ Settings → 🔋 Battery → ⚡): at the end of a weak
+  grid the inverter raises the voltage while it exports and disconnects at about 253 V. The guard
+  learns the trip voltage of your inverter (from its state / alarms), how much the export raises
+  the voltage (V = V0 + k·P) and the hours of the day when the voltage gets high; in those hours
+  it lowers the inverter's maximum feed-in power in advance, and near the trip at any time, then
+  gives it back slowly. What no longer goes into the grid goes into the battery: the charge limit
+  is raised only as much as needed, not to the maximum. Automatic or manual (it only shows what
+  it would do, with "Apply"); the page shows the voltage, the learned trip and hours, the rise per
+  kW and the trips avoided.
 * **Night discharge into the grid** (off by default, ⚙ Settings → 🔋 Battery): in summer the
   battery often still holds half its charge at sunrise and fills by noon, after which the
   inverter / export limit cuts the panels. Before such days only, the battery is discharged

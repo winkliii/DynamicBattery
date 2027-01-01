@@ -859,3 +859,36 @@ async def test_night_discharge_switched_from_the_page(
     assert (await client.receive_json())["result"]["on"] is False
     await hass.async_block_till_done()
     assert entry.runtime_data.optimizer.night.on is False
+
+
+async def test_voltage_guard_on_the_real_optimizer(hass: HomeAssistant, mock_api, calls) -> None:
+    hass.states.async_set("sensor.grid_v", "238", {"unit_of_measurement": "V"})
+    hass.states.async_set("number.feed", "7200", {"unit_of_measurement": "W"})
+    entry = await _setup(
+        hass,
+        voltage_guard="manual",
+        grid_voltage_entities=["sensor.grid_v"],
+        feed_limit_entity="number.feed",
+    )
+    info = entry.runtime_data.optimizer.card_info()["voltage"]
+    assert info["configured"] and info["mode"] == "manual"
+    assert info["voltage"] == 238 and info["trip_v"] == 253 and info["feed_limit_w"] == 7200
+    hass.states.async_set("sensor.grid_v", "239", {"unit_of_measurement": "V"})
+    await hass.async_block_till_done()
+
+
+async def test_voltage_mode_from_the_page(
+    hass: HomeAssistant, mock_api, calls, hass_ws_client
+) -> None:
+    hass.states.async_set("sensor.grid_v", "238", {"unit_of_measurement": "V"})
+    hass.states.async_set("number.feed", "7200", {"unit_of_measurement": "W"})
+    entry = await _setup(
+        hass, grid_voltage_entities=["sensor.grid_v"], feed_limit_entity="number.feed"
+    )
+    client = await hass_ws_client(hass)
+    await client.send_json(
+        {"id": 1, "type": "solar_forecast_free/voltage", "entry_id": entry.entry_id, "mode": "auto"}
+    )
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert entry.runtime_data.optimizer.voltage.mode() == "auto"

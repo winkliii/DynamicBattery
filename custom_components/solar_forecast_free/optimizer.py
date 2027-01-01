@@ -157,6 +157,9 @@ class BatteryOptimizer:
         from .night import NightDischarge  # noqa: PLC0415
 
         self.night = NightDischarge(self)
+        from .voltage import VoltageGuard  # noqa: PLC0415
+
+        self.voltage = VoltageGuard(self)
         self.discharge_normal_w: float | None = None  # discharge limit before we lowered it
         self.discharge_normal: dict[str, float] = {}  # the same, for each battery
         self.house_only_active = False
@@ -294,6 +297,13 @@ class BatteryOptimizer:
             **self._soc_limits(),
         )
 
+    def export_w_now(self) -> float | None:
+        """Power sent into the grid now (W, positive = export)."""
+        c = self.cfg
+        return power_w(
+            self.hass.states.get(c.get(CONF_EXPORT_ENTITY) or ""), bool(c.get(CONF_EXPORT_INVERT))
+        )
+
     def house_kw_fixed(self) -> float:
         """The fixed house consumption from the settings."""
         return float(self.cfg.get(CONF_HOUSE_KW, DEFAULT_HOUSE_KW))
@@ -396,6 +406,10 @@ class BatteryOptimizer:
         self._asked_day = saved.get("asked_day", "")
         self.only_today = saved.get("only_today") or None
         self.night.restore(saved)
+        await self.voltage.async_start(saved)
+        self.hass.async_create_background_task(
+            self.voltage.async_learn_history(), f"{DOMAIN} voltage trips history"
+        )
         self._unsub.append(
             self.hass.bus.async_listen("mobile_app_notification_action", self._phone_answer)
         )
@@ -417,6 +431,7 @@ class BatteryOptimizer:
         for unsub in self._unsub:
             unsub()
         self._unsub.clear()
+        await self.voltage.async_stop()
         if self.enabled:
             await self._set_limit(self.max_charge_w)
         await self._house_restore()
@@ -450,6 +465,7 @@ class BatteryOptimizer:
                 "asked_day": self._asked_day,
                 "only_today": self.only_today,
                 **self.night.saved(),
+                **self.voltage.saved(),
             }
         )
 
@@ -779,6 +795,17 @@ class BatteryOptimizer:
             _LOGGER.exception("Battery optimisation failed")
             self._notify()
             return
+        need = self.voltage.charge_needed_w() if self.enabled else None
+        if need is not None and decision.target_w < need:
+            # the feed-in is lowered for the grid voltage: the battery takes what the
+            # grid cannot, only as much as needed (not the maximum)
+            target = min(self.max_charge_w, round(need / 100) * 100)
+            now = self.limit_now_w()
+            decision = replace(
+                decision,
+                target_w=target,
+                apply=now is None or abs(now - target) >= self.params.min_step_w,
+            )
         self.decision = decision
         if decision.apply:
             await self._set_limit(decision.target_w)
@@ -1343,6 +1370,7 @@ class BatteryOptimizer:
             ),
             "house_model": self._house_model_public(),
             "night": self.night.public(),
+            "voltage": self.voltage.public(),
             "house_minus_car": not (c.get(CONF_HOUSE_SEPARATE) and c.get(CONF_HOUSE_ENTITY)),
             "load_entity": c.get(CONF_LOAD_ENTITY),
             "discharge_limit_w": self._discharge_now_w(),

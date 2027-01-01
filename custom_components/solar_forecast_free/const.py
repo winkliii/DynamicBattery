@@ -135,6 +135,14 @@ CONF_NIGHT_METHOD: Final = "night_discharge_method"  # auto | huawei | script
 CONF_NIGHT_SCRIPT_START: Final = "night_discharge_script_start"
 CONF_NIGHT_SCRIPT_STOP: Final = "night_discharge_script_stop"
 DEFAULT_NIGHT_START_H: Final = 22
+
+# AC overvoltage guard: lower the feed-in before the inverter trips
+CONF_VOLT_MODE: Final = "voltage_guard"  # off | auto | manual
+CONF_GRID_VOLTAGE_ENTITIES: Final = "grid_voltage_entities"
+CONF_FEED_LIMIT_ENTITY: Final = "feed_limit_entity"
+CONF_INVERTER_STATUS_ENTITIES: Final = "inverter_status_entities"
+CONF_VOLT_TRIP: Final = "voltage_trip_v"  # empty = learned (253 V until then)
+CONF_VOLT_MARGIN: Final = "voltage_margin_v"
 DEFAULT_NIGHT_RESERVE: Final = 20.0
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
@@ -193,6 +201,12 @@ BATTERY_KEYS: Final = (
     CONF_NIGHT_METHOD,
     CONF_NIGHT_SCRIPT_START,
     CONF_NIGHT_SCRIPT_STOP,
+    CONF_VOLT_MODE,
+    CONF_GRID_VOLTAGE_ENTITIES,
+    CONF_FEED_LIMIT_ENTITY,
+    CONF_INVERTER_STATUS_ENTITIES,
+    CONF_VOLT_TRIP,
+    CONF_VOLT_MARGIN,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

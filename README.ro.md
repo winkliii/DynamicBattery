@@ -43,6 +43,14 @@ Home Assistant.
   „Calculează acum”. Contează și zilele parțial înnorate, prin orele lor senine, iar orele mereu
   mai slabe în zilele senine (un copac, un horn) sunt recunoscute ca umbră și lăsate deoparte,
   ca o umbră de dimineață să nu tragă rezultatul spre vest.
+* **Protecție la supratensiune AC** (oprită implicit, ⚙ Setări → 🔋 Baterie → ⚡): la capătul unei
+  rețele slabe invertorul ridică tensiunea când injectează și se deconectează pe la 253 V.
+  Protecția învață tensiunea la care iese invertorul tău (din starea / alarmele lui), cât ridică
+  injecția tensiunea (V = V0 + k·P) și orele din zi cu tensiune mare; în acele ore scade din timp
+  puterea maximă injectată, iar aproape de prag oricând, apoi o dă înapoi treptat. Ce nu mai intră
+  în rețea intră în baterie: limita de încărcare urcă doar cât e nevoie, nu la maxim. Automat sau
+  manual (doar arată ce ar face, cu „Aplică”); pagina arată tensiunea, pragul și orele învățate,
+  creșterea pe kW și deconectările evitate.
 * **Descărcare noaptea în rețea** (oprită implicit, ⚙ Setări → 🔋 Baterie): vara bateria are
   adesea încă jumătate la răsărit și se umple până la prânz, după care invertorul / limita de
   injecție taie din panouri. Doar înaintea acestor zile, bateria se descarcă noaptea în rețea
