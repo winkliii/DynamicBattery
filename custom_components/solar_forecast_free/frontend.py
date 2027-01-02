@@ -34,6 +34,7 @@ from .const import (
     CONF_TEMP_COEFF,
     CONF_TILT,
     CONF_UPDATE_MINUTES,
+    CONF_VOLT_CURVE_AUTO,
     CONF_VOLT_MODE,
     DEFAULT_ALBEDO,
     DEFAULT_ENSEMBLE_MODELS,
@@ -53,7 +54,7 @@ from .coordinator import OPTION_KEYS, SolarForecastConfigEntry, entry_settings
 
 CARD_FILE = "solar-forecast-free-card.js"
 FRONTEND_DIR = Path(__file__).parent / "www"
-VERSION = "0.23.1"
+VERSION = "0.24.0"
 MODULE_URL = f"{STATIC_URL}/{CARD_FILE}?v={VERSION}"
 
 ENTITY_KEYS = (
@@ -408,6 +409,8 @@ def _strings(hass: HomeAssistant, coord: Any) -> list[dict[str, Any]]:
         vol.Required("entry_id"): str,
         vol.Optional("mode"): vol.In(["off", "auto", "manual"]),
         vol.Optional("feed_w"): vol.All(vol.Coerce(float), vol.Range(min=0, max=1_000_000)),
+        vol.Optional("curve_write"): bool,
+        vol.Optional("curve_auto"): bool,
     }
 )
 @websocket_api.require_admin
@@ -427,12 +430,21 @@ async def ws_voltage(
         except Exception as err:  # noqa: BLE001
             connection.send_error(msg["id"], "failed", str(err))
             return
-    if "mode" in msg:
-        if msg["mode"] == "off":
+    if msg.get("curve_write"):
+        if not await optimizer.voltage.async_write_curve(force=True):
+            connection.send_error(
+                msg["id"], "failed", optimizer.voltage.curve_error or "not written"
+            )
+            return
+    if "mode" in msg or "curve_auto" in msg:
+        if msg.get("mode") == "off":
             await optimizer.voltage.async_restore()
         current = entry_settings(entry)
         options = {k: current[k] for k in OPTION_KEYS if k in current}
-        options[CONF_VOLT_MODE] = msg["mode"]
+        if "mode" in msg:
+            options[CONF_VOLT_MODE] = msg["mode"]
+        if "curve_auto" in msg:
+            options[CONF_VOLT_CURVE_AUTO] = msg["curve_auto"]
         hass.config_entries.async_update_entry(entry, options=options)
     connection.send_result(msg["id"], optimizer.voltage.public())
 

@@ -143,6 +143,8 @@ CONF_FEED_LIMIT_ENTITY: Final = "feed_limit_entity"
 CONF_INVERTER_STATUS_ENTITIES: Final = "inverter_status_entities"
 CONF_VOLT_TRIP: Final = "voltage_trip_v"  # empty = learned (253 V until then)
 CONF_VOLT_MARGIN: Final = "voltage_margin_v"
+CONF_REACTIVE_ENTITY: Final = "reactive_power_entity"
+CONF_VOLT_CURVE_AUTO: Final = "voltage_curve_auto"
 DEFAULT_NIGHT_RESERVE: Final = 20.0
 
 DEFAULT_CAPACITY_KWH: Final = 20.0
@@ -207,6 +209,8 @@ BATTERY_KEYS: Final = (
     CONF_INVERTER_STATUS_ENTITIES,
     CONF_VOLT_TRIP,
     CONF_VOLT_MARGIN,
+    CONF_REACTIVE_ENTITY,
+    CONF_VOLT_CURVE_AUTO,
 )
 
 PANEL_URL: Final = "optimizare-baterie"

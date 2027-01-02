@@ -61,6 +61,13 @@ Home Assistant.
   în rețea intră în baterie: limita de încărcare urcă doar cât e nevoie, nu la maxim. Automat sau
   manual (doar arată ce ar face, cu „Aplică”); pagina arată tensiunea, pragul și orele învățate,
   creșterea pe kW și deconectările evitate.
+  **Curba Q-U:** învață și cât mută tensiunea puterea reactivă a invertorului (V = V0 + kP·P +
+  kQ·Q, din senzorul de putere reactivă) și reglează curba Q-U a invertorului (6 puncte, U/Un %
+  și Q/S) ca să folosească cât mai puțină energie reactivă, dar tensiunea să rămână sub prag la
+  injecție maximă; până învață arată o curbă care merge pe un Huawei SUN2000. Cu **Huawei Solar
+  Plus** (scrierea puterii reactive permisă) poate actualiza singură curba din invertor când o reglează mai bine din date (doar dacă diferă de cea citită
+  din invertor, cel mult o dată pe săptămână — invertorul își aplică singur curba, în timp real); altfel îți spune s-o pui în FusionSolar → Reactive power curve adjustment.
+  Curbele trebuie să respecte cerințele operatorului de distribuție.
 * **Descărcare noaptea în rețea** (oprită implicit, ⚙ Setări → 🔋 Baterie): vara bateria are
   adesea încă jumătate la răsărit și se umple până la prânz, după care invertorul / limita de
   injecție taie din panouri. Doar înaintea acestor zile, bateria se descarcă noaptea în rețea

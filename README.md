@@ -61,6 +61,14 @@ PV model runs locally inside Home Assistant.
   is raised only as much as needed, not to the maximum. Automatic or manual (it only shows what
   it would do, with "Apply"); the page shows the voltage, the learned trip and hours, the rise per
   kW and the trips avoided.
+  **Q-U curve:** it also learns how much the inverter's reactive power moves the voltage
+  (V = V0 + kP·P + kQ·Q, from the reactive power sensor) and tunes the inverter's own Q-U
+  curve (6 points, U/Un % and Q/S) to use as little reactive power as possible while keeping
+  the voltage under the trip at full feed-in; until it has learned, it shows a curve known to
+  work on a Huawei SUN2000. With **Huawei Solar Plus** (reactive power writing allowed) it can
+  update the inverter's curve by itself when the data tunes it better (only if it differs from the curve read back from the inverter, at most once a week — the inverter applies its curve by itself in real time); otherwise it tells you
+  to set it in FusionSolar → Reactive power curve adjustment. Curves must follow the grid
+  operator's requirements.
 * **Night discharge into the grid** (off by default, ⚙ Settings → 🔋 Battery): in summer the
   battery often still holds half its charge at sunrise and fills by noon, after which the
   inverter / export limit cuts the panels. Before such days only, the battery is discharged

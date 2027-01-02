@@ -303,3 +303,91 @@ async def test_guard_finds_the_entities_without_settings(hass) -> None:
     assert pub["mode"] == "off"
     assert pub["volt_entities"] == ["sensor.inverter_a_b_line_voltage"]
     assert g.feed_limit_w() == 7200
+
+
+async def test_curve_suggestion_for_huawei(hass) -> None:
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+    entry = MockConfigEntry(domain="huawei_solar")
+    entry.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create(
+        "sensor",
+        "huawei_solar",
+        "v",
+        suggested_object_id="inverter_a_b_line_voltage",
+        config_entry=entry,
+    )
+    opt = _opt(hass, grid_voltage_entities=["sensor.inverter_a_b_line_voltage"])
+    g = V.VoltageGuard(opt)
+    cv = g.curve()
+    assert cv["brand"] == "huawei_solar"
+    # default trip 253 V gives back the curve that works on the user's SUN2000
+    assert [(p["pu_pct"], p["qs"]) for p in cv["q_u"]] == [
+        (95.0, 0.30),
+        (98.0, 0.15),
+        (100.0, 0.0),
+        (106.5, -0.30),
+        (107.5, -0.45),
+        (108.5, -0.50),
+    ]
+    assert cv["mode"] == "Non-hysteresis ring"
+    # a lower learned trip moves the upper points down with it
+    opt.cfg["voltage_trip_v"] = 248
+    assert [p["pu_pct"] for p in g.curve()["q_u"]][3:] == [104.5, 105.5, 106.5]
+
+
+def test_reactive_model_learns_kq() -> None:
+    m = V.ReactiveModel()
+    rnd = random.Random(3)
+    for _ in range(400):
+        p = rnd.uniform(0, 7)
+        q = rnd.uniform(-3, 1)  # kvar, negative = absorbing
+        m.add(p, q, 236 + 1.4 * p + 1.1 * q + rnd.gauss(0, 0.2))
+    a, kp, kq = m.solve()
+    assert abs(kp - 1.4) < 0.05 and abs(kq - 1.1) < 0.05 and abs(a - 236) < 0.2
+
+
+def test_tune_uses_just_enough_reactive_power() -> None:
+    t = V.tune_curve(trip=253, margin=3, v0_high=241, kp=1.4, kq=1.1, p_max_kw=7.2, s_kva=8)
+    # 241 + 1.4·7.2 = 251.1 V at full export; 1.6 V over 249.5 → 1.45 kvar ×1.15 → 0.20 Q/S (rounded to 0.05)
+    assert t["needed"] and t["v_full"] == 251.1
+    qs = [p["qs"] for p in t["q_u"]]
+    assert qs[:3] == [0.30, 0.15, 0.0] and qs[-1] == -0.20
+    u = [p["pu_pct"] for p in t["q_u"]]
+    assert u == sorted(u) and u[-1] == 108.5  # 249.5 V
+    assert t["gain_kw"] > 0
+    calm = V.tune_curve(trip=253, margin=3, v0_high=232, kp=1.4, kq=1.1, p_max_kw=7.2, s_kva=8)
+    assert not calm["needed"] and calm["q_u"][-1]["qs"] == -0.10  # the minimum
+
+
+async def test_writes_the_curve_through_huawei_solar_plus(hass) -> None:
+    calls = []
+
+    async def set_value(call):
+        calls.append((call.data["entity_id"], call.data["value"]))
+        hass.states.async_set(call.data["entity_id"], str(call.data["value"]), {})
+
+    hass.services.async_register("number", "set_value", set_value)
+    for n in range(1, 11):
+        hass.states.async_set(
+            f"number.inverter_q_u_curve_point_{n}_u_un", "100", {"unit_of_measurement": "%"}
+        )
+        hass.states.async_set(f"number.inverter_q_u_curve_point_{n}_q_s", "0", {})
+    hass.states.async_set("number.inverter_q_u_curve_points", "4", {})
+    hass.states.async_set(
+        "sensor.inverter_reactive_power_curve_adjustment", "Q-U characteristic curve", {}
+    )
+    g = V.VoltageGuard(_opt(hass))
+    cv = g.curve()
+    assert cv["writable"] and not cv["same"]
+    assert not await g.async_write_curve()  # not tuned from the data: the inverter's curve stays
+    assert calls == []
+    assert await g.async_write_curve(force=True)  # the button
+    assert ("number.inverter_q_u_curve_points", 6) in calls
+    assert ("number.inverter_q_u_curve_point_6_q_s", -0.5) in calls
+    assert ("number.inverter_q_u_curve_point_4_u_un", 106.5) in calls
+    assert g.curve()["same"]
+    calls.clear()
+    assert not await g.async_write_curve(force=True)  # already in the inverter: nothing written
+    assert calls == []
