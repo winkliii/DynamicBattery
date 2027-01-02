@@ -391,3 +391,22 @@ async def test_writes_the_curve_through_huawei_solar_plus(hass) -> None:
     calls.clear()
     assert not await g.async_write_curve(force=True)  # already in the inverter: nothing written
     assert calls == []
+
+
+async def test_reads_the_curve_from_huawei_solar_plus_sensors(hass) -> None:
+    """Huawei Solar Plus v0.6.0: the curve as display-only sensors, never written."""
+    pts = [(95, 0.3), (98, 0.15), (100, 0), (106.5, -0.3), (107.5, -0.45), (108.5, -0.5)]
+    for n in range(1, 11):
+        u, q = pts[n - 1] if n <= 6 else ("unknown", "unknown")
+        hass.states.async_set(
+            f"sensor.inverter_q_u_curve_point_{n}_u_un", str(u), {"unit_of_measurement": "%"}
+        )
+        hass.states.async_set(f"sensor.inverter_q_u_curve_point_{n}_q_s", str(q), {})
+    hass.states.async_set("sensor.inverter_q_u_curve_points", "6", {})
+    hass.states.async_set("sensor.inverter_reactive_power_curve_adjustment", "q_u_curve", {})
+    g = V.VoltageGuard(_opt(hass))
+    cv = g.curve()
+    assert cv["readable"] and not cv["writable"]
+    assert cv["inverter_mode"] == "q_u_curve"
+    assert len(cv["in_inverter"]) == 6 and cv["same"]
+    assert not await g.async_write_curve(force=True)  # sensors: nothing can be written

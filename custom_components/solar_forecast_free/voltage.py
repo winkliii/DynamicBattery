@@ -306,29 +306,36 @@ def tune_curve(
 
 
 def curve_entities(hass: HomeAssistant) -> dict[str, Any] | None:
-    """Writable Q-U curve entities (Huawei Solar Plus), or None."""
-    u: dict[int, str] = {}
-    q: dict[int, str] = {}
-    count = mode = None
-    for st in hass.states.async_all("number"):
-        oid = st.entity_id.split(".", 1)[1]
-        if m := re.search(r"q_u_curve_point_(\d{1,2})_u_un$", oid):
-            u[int(m.group(1))] = st.entity_id
-        elif m := re.search(r"q_u_curve_point_(\d{1,2})_q_s$", oid):
-            q[int(m.group(1))] = st.entity_id
-        elif oid.endswith("q_u_curve_points"):
-            count = st.entity_id
-    for dom in (
-        "select",
-        "sensor",
-    ):  # Huawei: only readable (the inverter follows the last command)
+    """The inverter's Q-U curve entities (Huawei Solar Plus), or None.
+
+    Huawei Solar Plus reads the curve as sensors (display only); `writable` is
+    True only if the points are number entities.
+    """
+    found: dict[str, dict[str, Any]] = {}
+    for dom in ("number", "sensor"):
+        u: dict[int, str] = {}
+        q: dict[int, str] = {}
+        count = None
+        for st in hass.states.async_all(dom):
+            oid = st.entity_id.split(".", 1)[1]
+            if m := re.search(r"q_u_curve_point_(\d{1,2})_u_un$", oid):
+                u[int(m.group(1))] = st.entity_id
+            elif m := re.search(r"q_u_curve_point_(\d{1,2})_q_s$", oid):
+                q[int(m.group(1))] = st.entity_id
+            elif oid.endswith("q_u_curve_points"):
+                count = st.entity_id
+        pts = sorted(set(u) & set(q))
+        if len(pts) >= 6:
+            found[dom] = {"u": u, "q": q, "points": pts, "count": count}
+    ents = found.get("number") or found.get("sensor")
+    if ents is None:
+        return None
+    mode = None
+    for dom in ("select", "sensor"):
         for st in hass.states.async_all(dom):
             if st.entity_id.endswith("reactive_power_curve_adjustment"):
                 mode = mode or st.entity_id
-    pts = sorted(set(u) & set(q))
-    if len(pts) < 6:
-        return None
-    return {"u": u, "q": q, "points": pts, "count": count, "mode": mode}
+    return {**ents, "mode": mode, "writable": "number" in found}
 
 
 CURVE_EVERY = timedelta(days=7)  # the inverter keeps the curve; writing wears its flash
@@ -841,7 +848,10 @@ class VoltageGuard:
             )
             out.update(t, tuned=True, kq=round(kq, 2), kp=round(kp, 2), v0_high=round(v0, 1))
         ents = curve_entities(self.opt.hass)
-        out["writable"] = ents is not None
+        out["writable"] = bool(ents and ents["writable"])
+        out["readable"] = ents is not None
+        mst = self.opt.hass.states.get(ents["mode"]) if ents and ents.get("mode") else None
+        out["inverter_mode"] = mst.state if mst else None
         out["auto"] = bool(self.cfg.get(CONF_VOLT_CURVE_AUTO))
         out["written"] = self.curve_written
         out["in_inverter"] = curve_in_inverter(self.opt.hass, ents) if ents else None
@@ -864,7 +874,7 @@ class VoltageGuard:
         """
         hass = self.opt.hass
         ents = curve_entities(hass)
-        if ents is None:
+        if ents is None or not ents["writable"]:
             self.curve_error = "no_entities"
             return False
         cv = self.curve()
