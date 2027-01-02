@@ -526,7 +526,11 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         from . import optimizers as optmod  # noqa: PLC0415
 
         opts = optmod.find_optimizers(self.hass)
-        if opts:
+        if "huawei_solar_plus" in self.hass.config.components:
+            # Huawei Solar Plus already finds the roof faces (with the ones marked on the
+            # map): the page reads its result, nothing is computed twice.
+            result["optimizers"] = {"source": "huawei_solar_plus", "optimizers": len(opts)}
+        elif opts:
             lat, lon, par = self.latitude, self.longitude, self.params
 
             def fit_one(series: dict[str, dict[str, float]]) -> dict[str, Any]:

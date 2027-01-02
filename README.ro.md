@@ -53,6 +53,10 @@ Home Assistant.
   scripturi la Huawei, Victron (setpoint ESS negativ), Sungrow (forced mode), FoxESS (force
   discharge), SolarEdge (remote control), GoodWe (eco discharge) și Solis (RC force) și pune
   dimineața înapoi setările de dinainte.
+* **Cu Huawei Solar Plus:** fețele acoperișului găsite de el (din istoricul optimizatoarelor și din
+  fețele marcate pe harta din satelit) apar în ⚙ Setări → ☀ Prognoză cu **Folosește în prognoză**,
+  în loc să fie calculate a doua oară; cardul lui **🏠 Casa 3D** (fețe, panouri, marcarea pe hartă)
+  stă restrâns jos pe pagina bateriei.
 * **Protecție la supratensiune AC** (oprită implicit, ⚙ Setări → 🔋 Baterie → ⚡): la capătul unei
   rețele slabe invertorul ridică tensiunea când injectează și se deconectează pe la 253 V.
   Protecția învață tensiunea la care iese invertorul tău (din starea / alarmele lui), cât ridică

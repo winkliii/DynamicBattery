@@ -38,6 +38,7 @@ const TXT = {
       curveOther: "⚠ Aceste setări nu se pot scrie din Home Assistant: se pun din aplicația de punere în funcțiune a producătorului invertorului (meniul de putere reactivă Q(U)).",
       curveNote: "Valori de pornire: curbele trebuie să respecte cerințele operatorului de distribuție (avizul de racordare); verifică-le cu instalatorul." },
     ng: { running: (t, s0, u) => `🌙 Descarc bateria în rețea până la <b>${t}%</b> (pornit de la ${s0}%), se oprește cel târziu la ${u}.`, stop: "Oprește acum", plan: (h, t, e) => `🌙 La noapte, de la ${h}: descarc în rețea până la <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Mâine s-ar tăia ${a} kWh din panouri; așa doar ${b} kWh.`, suggest: (a) => `🌙 Mâine s-ar tăia ${a} kWh din panouri pentru că bateria e încă plină de azi. Descărcarea noaptea în rețea ar elibera locul.`, enable: "Activează descărcarea de noapte", saving: "Se salvează…", last: (e) => `Azi-noapte am dat în rețea ${e} kWh din baterie.`, noMethod: "Descărcarea de noapte e pornită, dar nu știu cum s-o comand: integrarea Huawei Solar nu e găsită pentru bateria asta și nu e ales un script de pornire.", err: "Descărcarea de noapte n-a pornit: " },
+    hsp: { title: "🏠 Fețele acoperișului — din Huawei Solar Plus", help: "Orientările găsite de Huawei Solar Plus din istoricul optimizatoarelor și din fețele marcate pe hartă (Dynamic Battery nu le mai calculează a doua oară).", face: (n, az, t, kw, c) => `${n}: <b>${az}° / ${t}°</b> · ${kw} kWp${c ? ` · ${c} panouri` : ""}`, none: "Huawei Solar Plus n-a găsit încă fețele (are nevoie de câteva zile senine, sau marchează-le pe hartă în cardul casei).", use: "Folosește în prognoză", used: "✓ Fețele au trecut în tabelul de mai sus — apasă Salvează.", err: "Nu pot citi Huawei Solar Plus: ", card: "🏠 Casa 3D", cardSub: "Huawei Solar Plus · fețele acoperișului, panourile și marcarea pe hartă" },
     op: { title: (n) => `🔲 Panourile după optimizatoare (${n} optimizatoare)`, group: (i, n, wp, kwp) => `Grupul ${i}: ${n} panouri × ${wp} W = ${kwp} kWp`, weak: "De verificat (produc mai puțin decât restul grupului — umbră, murdărie sau optimizator):", use: "Pune grupurile în câmpurile de panouri", used: "Grupurile sunt puse în câmpurile de mai jos — verifică-le și apasă Salvează.", few: "Încă prea puține ore cu soare în ultimele 2 săptămâni.", nodata: "Optimizatoarele n-au încă istoric în Home Assistant.", err: "Gruparea n-a mers: ", plane: (i, n) => `Grupul ${i} (${n} panouri)`, shade: "umbră" },
     or: { title: "🧭 Orientarea din producție", found: (n) => `Din producția a ${n} zile cu soare, panourile par orientate altfel decât în prognoză:`, apply: "Aplică în prognoză", dismiss: "Ignoră", run: "Calculează acum", running: "Calculez (câteva secunde)…", applied: "Aplicat — prognoza se reface.", none: "Încă nu am calculat. Am nevoie de cel puțin 3 zile senine din ultimele 2 săptămâni (o fac singur în fiecare seară).", few: (n) => `Doar ${n} zile senine din ultimele 2 săptămâni; am nevoie de cel puțin 3.`, good: (n) => `Orientarea din prognoză se potrivește cu producția (${n} zile senine).`, small: (n) => `Diferență mică față de prognoză (${n} zile senine) — nu merită schimbat.`, help: "Compar forma producției din zilele senine cu cea calculată pentru multe orientări; sar orele în care invertorul e la limită.", better: (p) => `potrivire cu ${p}% mai bună`, days: (a, b) => `${a} zile senine${b ? ` + ${b} parțial senine (doar orele senine)` : ""}`, shade: (h) => `Ore cu umbră recunoscute și lăsate deoparte: ${h}.`, err: "Nu am putut calcula: ", noSensor: "Lipsește senzorul de producție (puterea PV sau senzorul de calibrare)." },
     st: { title: "Stringuri", power: "Putere", share: "Parte", est: "Estimat acum", orient: "Orientare", none: "Senzorii de tensiune / curent pe stringuri nu sunt activi.", hint: "Puterea = tensiune × curent. Estimarea împarte prognoza de acum după cât a produs fiecare string în zilele senine." },
@@ -199,6 +200,7 @@ const TXT = {
       curveOther: "⚠ These settings cannot be written from Home Assistant: they are set in the inverter maker's commissioning app (reactive power Q(U) menu).",
       curveNote: "Starting values: the curves must follow the grid operator's requirements (connection approval); check them with the installer." },
     ng: { running: (t, s0, u) => `🌙 Discharging the battery into the grid down to <b>${t}%</b> (started at ${s0}%), stops at the latest at ${u}.`, stop: "Stop now", plan: (h, t, e) => `🌙 Tonight, from ${h}: discharge into the grid down to <b>${t}%</b> (~${e} kWh).`, why: (a, b) => `Tomorrow ${a} kWh of the panels would be cut; this way only ${b} kWh.`, suggest: (a) => `🌙 Tomorrow ${a} kWh of the panels would be cut because the battery is still full from today. Discharging into the grid at night would free the room.`, enable: "Turn on the night discharge", saving: "Saving…", last: (e) => `Last night ${e} kWh went from the battery into the grid.`, noMethod: "The night discharge is on, but I don't know how to command it: the Huawei Solar integration is not found for this battery and no start script is chosen.", err: "The night discharge did not start: " },
+    hsp: { title: "🏠 Roof faces — from Huawei Solar Plus", help: "The orientations Huawei Solar Plus found from the optimizers' history and from the faces marked on the map (Dynamic Battery does not compute them a second time).", face: (n, az, t, kw, c) => `${n}: <b>${az}° / ${t}°</b> · ${kw} kWp${c ? ` · ${c} panels` : ""}`, none: "Huawei Solar Plus has not found the faces yet (it needs a few clear days, or mark them on the map in the house card).", use: "Use in the forecast", used: "✓ The faces went into the table above — press Save.", err: "Cannot read Huawei Solar Plus: ", card: "🏠 House in 3D", cardSub: "Huawei Solar Plus · roof faces, panels and map marking" },
     op: { title: (n) => `🔲 Panels from the optimizers (${n} optimizers)`, group: (i, n, wp, kwp) => `Group ${i}: ${n} panels × ${wp} W = ${kwp} kWp`, weak: "To check (they produce less than the rest of their group — shade, dirt or the optimizer):", use: "Put the groups into the panel planes", used: "The groups are in the planes below — check them and press Save.", few: "Still too few sunny hours in the last 2 weeks.", nodata: "The optimizers have no history in Home Assistant yet.", err: "Grouping failed: ", plane: (i, n) => `Group ${i} (${n} panels)`, shade: "shade" },
     or: { title: "🧭 Orientation from production", found: (n) => `From the production of ${n} sunny days, the panels seem to face another way than in the forecast:`, apply: "Apply to the forecast", dismiss: "Dismiss", run: "Calculate now", running: "Calculating (a few seconds)…", applied: "Applied — the forecast is rebuilt.", none: "Not calculated yet. I need at least 3 clear days in the last 2 weeks (I do it on my own every evening).", few: (n) => `Only ${n} clear days in the last 2 weeks; I need at least 3.`, good: (n) => `The forecast's orientation matches the production (${n} clear days).`, small: (n) => `Small difference from the forecast (${n} clear days) — not worth changing.`, help: "The shape of the production on clear days is compared with the one calculated for many orientations; hours at the inverter limit are skipped.", better: (p) => `${p}% better fit`, days: (a, b) => `${a} clear days${b ? ` + ${b} partly clear (only their clear hours)` : ""}`, shade: (h) => `Shaded hours recognised and left out: ${h}.`, err: "Could not calculate: ", noSensor: "No production sensor (PV power or calibration sensor)." },
     st: { title: "Strings", power: "Power", share: "Share", est: "Expected now", orient: "Orientation", none: "The string voltage / current sensors are not enabled.", hint: "Power = voltage × current. The estimate splits the forecast of now by what each string produced on the clear days." },
@@ -440,7 +442,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.vgt{border-color:var(--divider-color);background:transparent}.vgt.hot{border-color:#e24b4a;background:rgba(226,75,74,.10)}.vgt .vb{height:6px;border-radius:3px;background:var(--divider-color);margin:6px 0;position:relative;overflow:hidden}.vgt .vb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.vgt{margin-top:12px}.vhd{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none}.vcurve{margin-top:6px}.vcurve summary{cursor:pointer;font-weight:500}.vcurve>div{margin-top:4px}.vcurve table{border-collapse:collapse;margin:6px 0}.vcurve td,.vcurve th{padding:2px 12px 2px 0;text-align:left}.vwarn{padding:6px 8px;border-radius:6px;background:rgba(232,113,10,.15)}.vseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:8px;overflow:hidden;margin-top:6px}.vseg button{border:0;background:transparent;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}.vseg button.on{background:var(--primary-color);color:#fff}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.vgt{border-color:var(--divider-color);background:transparent}.vgt.hot{border-color:#e24b4a;background:rgba(226,75,74,.10)}.vgt .vb{height:6px;border-radius:3px;background:var(--divider-color);margin:6px 0;position:relative;overflow:hidden}.vgt .vb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.vgt{margin-top:12px}#h3dIn{margin-top:8px}.vhd{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none}.vcurve{margin-top:6px}.vcurve summary{cursor:pointer;font-weight:500}.vcurve>div{margin-top:4px}.vcurve table{border-collapse:collapse;margin:6px 0}.vcurve td,.vcurve th{padding:2px 12px 2px 0;text-align:left}.vwarn{padding:6px 8px;border-radius:6px;background:rgba(232,113,10,.15)}.vseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:8px;overflow:hidden;margin-top:6px}.vseg button{border:0;background:transparent;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}.vseg button.on{background:var(--primary-color);color:#fff}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .strs{margin-top:12px}.strs table{width:100%;border-collapse:collapse;font-size:13px}.strs th{font-weight:400;color:var(--secondary-text-color);text-align:left;padding:4px 6px}.strs td{padding:5px 6px;border-top:1px solid var(--divider-color)}.strs td.n{text-align:right;white-space:nowrap}.strs .grp td{font-weight:500;padding-top:10px;border-top:none}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
@@ -554,7 +556,7 @@ class SolarForecastFreeCard extends HTMLElement {
 <ha-card class="hdc">${head}</ha-card>
 <ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
 ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><select id="hsoSel" class="sel"><option value="off">${t.carBat}</option><option value="on">${t.carSur}</option></select></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
-<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card><div class="orb vgt" id="vgt" style="display:none"></div></div>${this._dlgHtml()}`;
+<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card><div class="orb vgt" id="vgt" style="display:none"></div><div class="orb vgt" id="h3d" style="display:none"></div></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
 
@@ -604,6 +606,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
 
   _click(ev) {
     const p = ev.composedPath();
+    if (this._roof && p.includes(this._roof)) return; // the house card handles its own clicks
     const has = (id) => p.find((n) => n.id === id);
     if (has("setb")) { this._openSettings(); return; }
     if (has("dcancel") || (p[0] && p[0].id === "dlg")) { this._closeSettings(); return; }
@@ -639,6 +642,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
       if (g && g.suggested_w !== null) this._hass.callWS({ type: "solar_forecast_free/voltage", entry_id: this._entry.entry_id, feed_w: g.suggested_w }).then((r) => { this._entry.battery.voltage = r; this._update(); });
       return;
     }
+    if (has("h3dHd")) {
+      this._h3dOpen = !this._h3dOpen;
+      try { localStorage.setItem("sff_h3d_open", this._h3dOpen ? "1" : "0"); } catch (e) { /* private mode */ }
+      this._update();
+      return;
+    }
     if (has("vgHd")) {
       this._vgOpen = !this._vgOpen;
       try { localStorage.setItem("sff_vg_open", this._vgOpen ? "1" : "0"); } catch (e) { /* private mode */ }
@@ -668,6 +677,15 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     }
     if (has("ngStop")) { this._hass.callWS({ type: "solar_forecast_free/night", entry_id: this._entry.entry_id, action: "stop" }).then((r) => { if (this._entry.battery) this._entry.battery.night = r; this._update(); }); return; }
     if (has("orApply") || has("orApply2")) { this._orient("apply"); return; }
+    if (has("hspUse")) {
+      const ps = this._hspPlanes();
+      if (ps.length && this._fc) {
+        this._fc.planes = ps.slice(0, this._fc.max_planes || 8).map((p) => ({ name: p.name || "", azimuth: Math.round(p.azimuth), tilt: Math.round(p.tilt ?? 30), kwp: Math.round(p.kwp * 1000) / 1000 }));
+        this._fcDirty = true; this._renderForecast();
+        const m = this.shadowRoot.getElementById("hspMsg"); if (m) m.textContent = this._t.hsp.used;
+      }
+      return;
+    }
     if (has("optUse")) {
       const q = this._entry?.forecast?.orient?.optimizers, L = this._t.op;
       if (q && this._fc) {
@@ -765,6 +783,7 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     this._updOrient($);
     this._updNight($);
     this._updVolt($);
+    this._upd3d($);
     const soc = this._socAll();
     $("soc").title = this._multi() ? this._bats.map((b, i) => `${i + 1}: ${this._hass.states[b.soc]?.state ?? "–"}%`).join(" · ") : "";
     $("soc").textContent = isNaN(soc) ? "–" : Math.round(soc) + "%";
@@ -1272,6 +1291,24 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     }
   }
 
+  _upd3d($) {
+    const box = $("h3d"); if (!box) return;
+    if (!customElements.get("huawei-solar-plus-roof-card")) { box.style.display = "none"; return; }
+    const L = this._t.hsp;
+    if (this._h3dOpen === undefined) { try { this._h3dOpen = localStorage.getItem("sff_h3d_open") === "1"; } catch (e) { this._h3dOpen = false; } }
+    box.style.display = "";
+    const key = this._h3dOpen ? "o" : "c";
+    if (box.dataset.k !== key) {
+      box.dataset.k = key;
+      box.innerHTML = `<div class="vhd" id="h3dHd"><b>${this._h3dOpen ? "▾" : "▸"} ${L.card}</b><span class="m">${L.cardSub}</span></div><div id="h3dIn"></div>`;
+      if (this._h3dOpen) {
+        if (!this._roof) { this._roof = document.createElement("huawei-solar-plus-roof-card"); try { this._roof.setConfig({}); } catch (e) { /* older card */ } }
+        box.querySelector("#h3dIn").appendChild(this._roof);
+      }
+    }
+    if (this._h3dOpen && this._roof) this._roof.hass = this._hass;
+  }
+
   _updNight($) {
     const box = $("ngt"); if (!box) return;
     const n = this._entry?.battery?.night, L = this._t.ng;
@@ -1319,9 +1356,43 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     return out.length ? `<div class="m" style="margin-top:4px">${out.join("<br>")}</div>` : "";
   }
 
+  _hspPlanes() {
+    const d = this._hsp;
+    return ((d && d.roof && d.roof.planes) || []).filter((p) => p.azimuth !== null && p.azimuth !== undefined && (p.kwp || 0) > 0);
+  }
+
+  _loadHsp(force) {
+    if (!this._hass || (this._hspLoading && !force)) return;
+    if (this._hsp && !force) return;
+    this._hspLoading = true;
+    this._hass.callWS({ type: "huawei_solar_plus/layout" })
+      .then((d) => { this._hsp = d; this._hspErr = null; })
+      .catch((e) => { this._hspErr = e.message || String(e); })
+      .finally(() => { this._hspLoading = false; const box = this.shadowRoot && this.shadowRoot.getElementById("hspRes"); if (box) box.innerHTML = this._hspBody(); });
+  }
+
+  _hspBody() {
+    const L = this._t.hsp;
+    if (this._hspErr) return esc(L.err + this._hspErr);
+    if (!this._hsp) return "…";
+    const ps = this._hspPlanes();
+    if (!ps.length) return L.none;
+    const d = this._hsp, onFace = {};
+    Object.values((d.layout && d.layout.panels) || {}).forEach((fid) => { onFace[fid] = (onFace[fid] || 0) + 1; });
+    const count = (p) => p.count || onFace[p.id] || (d.panel_wp ? Math.round((p.kwp * 1000) / d.panel_wp) : 0);
+    let b = `<table>${ps.map((p) => `<tr><td>${L.face(esc(p.name || ""), Math.round(p.azimuth), Math.round(p.tilt ?? 30), fmtN(p.kwp, 2), count(p))}</td></tr>`).join("")}</table>`;
+    if (this._fc) b += `<div class="acts" style="margin-top:6px"><button class="btn" id="hspUse">${L.use}</button></div><div class="m" id="hspMsg"></div>`;
+    return b;
+  }
+
   _optHtml(o) {
     const q = o && o.optimizers, L = this._t.op;
     if (!q) return "";
+    if (q.source === "huawei_solar_plus") {
+      this._loadHsp();
+      const H = this._t.hsp;
+      return `<div style="margin-top:10px"><b>${H.title}</b><div class="m" style="margin:4px 0">${H.help}</div><div id="hspRes">${this._hspBody()}</div></div>`;
+    }
     let body = "";
     if (q.error) body = esc(L.err + q.error);
     else if (q.reason === "few_clear_days") body = L.few;

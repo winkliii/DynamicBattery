@@ -52,6 +52,10 @@ PV model runs locally inside Home Assistant.
   Victron (negative ESS setpoint), Sungrow (forced mode), FoxESS (force discharge), SolarEdge
   (remote control), GoodWe (eco discharge) and Solis (RC force), and puts the previous settings
   back in the morning.
+* **With Huawei Solar Plus:** its roof faces (found from the optimizers' history and the faces
+  marked on the satellite map) are shown in ⚙ Settings → ☀ Forecast with **Use in the forecast**,
+  instead of computing them a second time; its **🏠 House in 3D** card (faces, panels, map
+  marking) sits collapsed at the bottom of the battery page.
 * **AC overvoltage guard** (off by default, ⚙ Settings → 🔋 Battery → ⚡): at the end of a weak
   grid the inverter raises the voltage while it exports and disconnects at about 253 V. The guard
   learns the trip voltage of your inverter (from its state / alarms), how much the export raises
