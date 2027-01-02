@@ -20,7 +20,7 @@ Two corrections learned from the history itself:
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from .forecast import HOUR, _weather, parse_time
@@ -95,6 +95,53 @@ def clear_days(
         if len(keys) >= 5:
             out[day] = keys
     return out
+
+
+SHIFT_HOURS = 1.0  # a week whose midday moved more than this against the others has a wrong clock
+
+
+def shifted_days(actual: dict[str, dict[str, float]]) -> set[str]:
+    """Days of the weeks whose production midpoint is hours off the rest of the year.
+
+    `actual`: local day → hour start (ISO, UTC) → production. A wrong clock or time
+    zone on Home Assistant while the history was recorded moves all production by
+    whole hours; fitted as it is, a west face comes out as north. For a fixed roof
+    the midpoint of the production (in UTC hours) hardly moves over the year, so the
+    weeks far from the energy-weighted median are left out.
+    """
+    weeks: dict[tuple[int, int], list[float]] = {}
+    days_of: dict[tuple[int, int], set[str]] = {}
+    for day, hours in actual.items():
+        try:
+            wk = tuple(date.fromisoformat(day).isocalendar()[:2])
+        except ValueError:
+            continue
+        for h, w in hours.items():
+            if w <= 0:
+                continue
+            try:
+                t = datetime.fromisoformat(h)
+            except ValueError:
+                continue
+            acc = weeks.setdefault(wk, [0.0, 0.0])
+            acc[0] += w * (t.hour + t.minute / 60 + 0.5)
+            acc[1] += w
+            days_of.setdefault(wk, set()).add(day)
+    mids = {wk: a[0] / a[1] for wk, a in weeks.items() if a[1] > 0}
+    if len(mids) < 3:
+        return set()
+    order = sorted(mids, key=lambda k: mids[k])
+    total, run, ref = sum(weeks[k][1] for k in order), 0.0, mids[order[0]]
+    for k in order:
+        run += weeks[k][1]
+        if run >= total / 2:
+            ref = mids[k]
+            break
+    bad: set[str] = set()
+    for wk, m in mids.items():
+        if abs(m - ref) > SHIFT_HOURS:
+            bad |= days_of[wk]
+    return bad
 
 
 def partly_clear_days(

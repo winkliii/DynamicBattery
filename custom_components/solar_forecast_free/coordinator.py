@@ -485,6 +485,10 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
                 hours = actual.setdefault(day, {})
                 for k, v in part.items():
                     hours[k] = hours.get(k, 0.0) + v
+        # weeks recorded with a wrong clock / time zone (production hours off): left out
+        shifted = orient.shifted_days(actual)
+        for day in shifted:
+            actual.pop(day, None)
         planes = [
             {
                 "subentry_id": sub.subentry_id,
@@ -525,7 +529,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             except Exception:  # noqa: BLE001
                 per_day = {}
             for day_iso, hrs in per_day.items():
-                if hrs:
+                if hrs and day_iso not in shifted:
                     series[day_iso] = hrs
             one = [{"azimuth": 180, "tilt": 30, "kwp": 1.0, "name": s["name"]}]
             r = await self.hass.async_add_executor_job(
@@ -563,6 +567,16 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
 
             try:
                 odata = await optmod.async_hourly(self.hass, [o["power"] for o in opts])
+                merged: dict[str, dict[str, float]] = {}
+                for per in odata.values():
+                    for day, hrs in per.items():
+                        m = merged.setdefault(day, {})
+                        for k, v in hrs.items():
+                            m[k] = m.get(k, 0.0) + v
+                bad = shifted | orient.shifted_days(merged)
+                for per in odata.values():
+                    for day in bad:
+                        per.pop(day, None)
                 result["optimizers"] = await self.hass.async_add_executor_job(
                     optmod.analyse, opts, odata, weather, fit_one, self.limit
                 )
@@ -571,6 +585,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
                 result["optimizers"] = {"error": str(err), "optimizers": len(opts)}
         old = self._cache.get("orient") or {}
         result["strings"] = string_res
+        result["skipped_days"] = len(shifted)
         result["at"] = now.isoformat()
         same = [(p["azimuth"], p["tilt"]) for p in result.get("planes", [])] == old.get("sugg")
         result["sugg"] = [(p["azimuth"], p["tilt"]) for p in result.get("planes", [])]

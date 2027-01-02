@@ -155,3 +155,36 @@ def test_morning_shade_is_left_out() -> None:
     assert set(res["shaded_hours"]) >= {"05", "06"}
     assert abs(res["planes"][0]["azimuth"] - 180) <= 10
     assert res["worth"] is False
+
+
+def test_weeks_with_a_wrong_clock_are_left_out() -> None:
+    """Weeks recorded with the production hours shifted would turn a west face north."""
+    weather = orient.weather_hours(_weather_block(70), LAT, LON)
+    actual = _measured(weather, [Plane(azimuth=270, tilt=30, kwp=6)])
+    days = sorted(actual)
+    wrong = set(days[:21])  # the first three weeks: clock 2.5 h off
+    for d in wrong:
+        shifted = {}
+        for k, v in actual[d].items():
+            t = datetime.fromisoformat(k) + timedelta(hours=2, minutes=30)
+            shifted[t.isoformat()] = v
+        actual[d] = shifted
+    bad = orient.shifted_days(actual)
+    assert wrong <= bad and len(bad - wrong) <= 7  # at most the week the change falls in
+    kept = {d: h for d, h in actual.items() if d not in bad}
+    res = orient.fit(
+        [{"azimuth": 180, "tilt": 30, "kwp": 6, "name": "Roof"}],
+        PARAMS,
+        LAT,
+        LON,
+        weather,
+        kept,
+        None,
+    )
+    assert abs(res["planes"][0]["azimuth"] - 270) <= 10
+
+
+def test_a_normal_year_keeps_every_week() -> None:
+    weather = orient.weather_hours(_weather_block(35), LAT, LON)
+    actual = _measured(weather, [Plane(azimuth=200, tilt=30, kwp=6)])
+    assert orient.shifted_days(actual) == set()
