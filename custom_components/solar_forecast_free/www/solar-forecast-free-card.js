@@ -440,7 +440,7 @@ const CSS = `.sel{padding:6px 10px;border-radius:8px;border:1px solid var(--divi
 .bc .bh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.bc .bh b{font-size:15px;font-weight:500}.bc .bh .m{font-size:12px;color:var(--secondary-text-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bc .bv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-top:8px}.bc .bv>div{cursor:pointer;min-width:0}.bc .bv .k{font-size:12px;color:var(--secondary-text-color)}.bc .bv .v{font-size:20px;font-weight:500;white-space:nowrap}
 .bc .bar{margin-top:8px}.bc .tl{font-size:13px;margin-top:8px;color:var(--secondary-text-color)}.bhd{display:flex;justify-content:space-between;align-items:center}.bhd b{font-size:17px;font-weight:500}.nb{margin-left:auto;font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.vgt{border-color:var(--divider-color);background:transparent}.vgt.hot{border-color:#e24b4a;background:rgba(226,75,74,.10)}.vgt .vb{height:6px;border-radius:3px;background:var(--divider-color);margin:6px 0;position:relative;overflow:hidden}.vgt .vb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.vcurve{margin-top:6px}.vcurve summary{cursor:pointer;font-weight:500}.vcurve>div{margin-top:4px}.vcurve table{border-collapse:collapse;margin:6px 0}.vcurve td,.vcurve th{padding:2px 12px 2px 0;text-align:left}.vwarn{padding:6px 8px;border-radius:6px;background:rgba(232,113,10,.15)}.vseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:8px;overflow:hidden;margin-top:6px}.vseg button{border:0;background:transparent;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}.vseg button.on{background:var(--primary-color);color:#fff}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.hdc .hd{margin:0}.hsm{font-size:11px;color:var(--secondary-text-color);margin-top:6px}.hsm svg{display:block;width:100%;height:26px;margin-top:3px}.orb{border:1px solid ${C.pv};background:rgba(239,159,39,.10);border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px}.orb table{border-collapse:collapse;margin:6px 0;font-size:13px}.orb td{padding:2px 10px 2px 0}.ngt{border-color:#7b8cde;background:rgba(123,140,222,.10)}.vgt{border-color:var(--divider-color);background:transparent}.vgt.hot{border-color:#e24b4a;background:rgba(226,75,74,.10)}.vgt .vb{height:6px;border-radius:3px;background:var(--divider-color);margin:6px 0;position:relative;overflow:hidden}.vgt .vb span{position:absolute;left:0;top:0;bottom:0;border-radius:3px}.vgt{margin-top:12px}.vhd{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;user-select:none}.vcurve{margin-top:6px}.vcurve summary{cursor:pointer;font-weight:500}.vcurve>div{margin-top:4px}.vcurve table{border-collapse:collapse;margin:6px 0}.vcurve td,.vcurve th{padding:2px 12px 2px 0;text-align:left}.vwarn{padding:6px 8px;border-radius:6px;background:rgba(232,113,10,.15)}.vseg{display:inline-flex;border:1px solid var(--divider-color);border-radius:8px;overflow:hidden;margin-top:6px}.vseg button{border:0;background:transparent;color:inherit;padding:5px 12px;font:inherit;cursor:pointer}.vseg button.on{background:var(--primary-color);color:#fff}.ngchk{display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;font-weight:500}.ngchk input{width:18px;height:18px;margin:0;cursor:pointer}.orb .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
 .strs{margin-top:12px}.strs table{width:100%;border-collapse:collapse;font-size:13px}.strs th{font-weight:400;color:var(--secondary-text-color);text-align:left;padding:4px 6px}.strs td{padding:5px 6px;border-top:1px solid var(--divider-color)}.strs td.n{text-align:right;white-space:nowrap}.strs .grp td{font-weight:500;padding-top:10px;border-top:none}
 .g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px}.g2:empty,.g2.none{display:none}.srcs{display:flex;flex-direction:column;gap:4px;margin-top:8px}.srcs:empty{display:none}.src{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--divider-color);border-radius:10px;font-size:13px;color:var(--secondary-text-color)}.src b{font-weight:500;color:var(--primary-text-color);white-space:nowrap}.src.on{border-color:${C.pv};background:rgba(239,159,39,.12);color:var(--primary-text-color)}.src .tag{font-size:11px;color:${C.pv};margin-left:6px}
 .dlg h3{margin:18px 0 6px;font-size:15px;font-weight:500}.dlg h3:first-of-type{margin-top:4px}
@@ -544,7 +544,7 @@ class SolarForecastFreeCard extends HTMLElement {
     r.innerHTML = `<style>${CSS}</style><div class="w">
 <ha-card>
 <div class="tg"><div class="tgi"><span>${t.opt}</span><span class="sw" id="en" role="switch"></span></div></div>
-<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div><div class="orb ngt" id="ngt" style="display:none"></div><div class="orb vgt" id="vgt" style="display:none"></div>
+<div class="st" id="st"></div><div class="rec" id="rec" style="display:none"></div><div class="orb" id="orb" style="display:none"></div><div class="orb ngt" id="ngt" style="display:none"></div>
 <div class="g2" id="g2"><div class="t pvt" data-k="pvrow"><div class="top"><ha-icon icon="mdi:solar-power" style="color:${C.pv}"></ha-icon>${t.pv.title}<span class="nb" id="pvn"></span></div><b id="pvv"></b><span class="s" id="pvs"></span><div class="bar"><span id="pvb"></span></div></div><div class="t hst" data-k="hsrow"><div class="top"><ha-icon icon="mdi:home-lightning-bolt" style="color:${C.grid}"></ha-icon>${t.hs.title}</div><b id="hsv"></b><span class="s" id="hss"></span><div class="bar"><span id="hsb"></span></div><div class="hsm" id="hsm"></div></div></div>
 <div class="g">${tile("soc", "mdi:home-battery", C.bat, t.battery, 1)}${tile("bp", "mdi:battery-charging", C.bat, t.bpower)}${tile("inj", "mdi:transmission-tower", C.grid, t.grid, "mk")}${tile("lim", "mdi:speedometer", C.pv, t.limit, 1)}${tile("car", "mdi:car-electric", C.car, t.car)}${tile("gp", "mdi:cash-plus", C.bat, t.gainNow)}</div>
 <div class="fc" data-k="fc" style="cursor:pointer"><div class="r"><span>${t.fcToday} <b style="font-weight:500" id="fcv"></b></span><span class="m" id="fcs"></span></div><div class="bar"><span id="fcb"></span><i class="mk" id="fcm"></i></div><div class="m" id="fcr" style="margin-top:5px"></div><div class="srcs" id="fcsrc"></div></div></ha-card>
@@ -554,7 +554,7 @@ class SolarForecastFreeCard extends HTMLElement {
 <ha-card class="hdc">${head}</ha-card>
 <ha-card><div class="hd" id="setH" style="margin-bottom:4px;cursor:pointer"><span class="h"><ha-icon icon="mdi:tune-variant"></ha-icon>${t.setTitle}</span><span class="m" id="setS" style="display:flex;align-items:center;gap:6px"><span id="setSum"></span><ha-icon id="setChev" icon="mdi:chevron-down"></ha-icon></span></div><div id="setB">
 ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.smn ? this._socRow("smn", t.socMin, t.socMinD) : ""}${this._E?.smx ? this._socRow("smx", t.socMax, t.socMaxD) : ""}${sr("pinj", t.expThr, t.expThrD)}<div class="sr"><div class="l" data-k="thra"><div>${t.thrMode}</div><div class="m" id="thrr"></div></div><div class="stp"><span class="seg"><button class="sg" id="thrA">${t.thrAuto}</button><button class="sg" id="thrM">${t.thrManual}</button></span></div></div>${sr("pfc", t.fcThr, t.fcThrD)}${this._E?.hso ? `<div class="sr"><div class="l" data-k="hso"><div>${t.hso}</div><div class="m" id="hsod"></div></div><div class="stp"><select id="hsoSel" class="sel"><option value="off">${t.carBat}</option><option value="on">${t.carSur}</option></select></div></div>` : ""}<div class="sr"><div class="l" data-k="price"><div>${t.price}</div><div class="m">${t.priceD}</div></div><div class="stp"><b id="pret"></b></div></div>
-<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card></div>${this._dlgHtml()}`;
+<div class="sr"><div class="l" data-k="lim"><div>${t.lastSet}</div><div class="m" id="lsd"></div></div><div class="stp"><b id="ls"></b></div></div></div></ha-card><div class="orb vgt" id="vgt" style="display:none"></div></div>${this._dlgHtml()}`;
     this._wireDialog();
   }
 
@@ -637,6 +637,12 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     if (has("vgApply")) {
       const g = this._entry?.battery?.voltage;
       if (g && g.suggested_w !== null) this._hass.callWS({ type: "solar_forecast_free/voltage", entry_id: this._entry.entry_id, feed_w: g.suggested_w }).then((r) => { this._entry.battery.voltage = r; this._update(); });
+      return;
+    }
+    if (has("vgHd")) {
+      this._vgOpen = !this._vgOpen;
+      try { localStorage.setItem("sff_vg_open", this._vgOpen ? "1" : "0"); } catch (e) { /* private mode */ }
+      this._update();
       return;
     }
     if (has("vcAuto")) {
@@ -1215,7 +1221,16 @@ ${this._E?.sbk ? this._socRow("sbk", t.socBackup, t.socBackupD) : ""}${this._E?.
     const v = vs.length ? Math.max(...vs) : g.voltage;
     const fe = g.feed_entity && st[g.feed_entity], fw = fe ? parseFloat(fe.state) * (fe.attributes.unit_of_measurement === "kW" ? 1000 : 1) : g.feed_limit_w;
     const trip = g.trip_v, hot = v !== null && v !== undefined && v >= trip - g.margin - 1;
-    const parts = [`<b>${L.title}</b>`];
+    if (this._vgOpen === undefined) { try { this._vgOpen = localStorage.getItem("sff_vg_open") === "1"; } catch (e) { this._vgOpen = false; } }
+    const open = this._vgOpen || (!!hot && g.configured) || g.applied_w !== null && g.applied_w !== undefined;
+    const sum = !g.configured ? "" : `${fmtN(v, 1)} V · ${L.modes[g.mode] || g.mode}`;
+    const parts = [`<div class="vhd" id="vgHd"><b>${open ? "▾" : "▸"} ${L.title}</b><span class="m">${sum}</span></div>`];
+    if (!open) {
+      box.style.display = ""; box.classList.toggle("hot", false);
+      const html = parts.join("");
+      if (box.dataset.h !== html) { box.dataset.h = html; box.innerHTML = html; }
+      return;
+    }
     if (!g.configured) parts.push(`<div>${L.setup}</div>`);
     else {
       const pct = Math.max(0, Math.min(100, ((v - 220) / (trip - 220)) * 100));
