@@ -35,8 +35,10 @@ PV model runs locally inside Home Assistant.
   forecast bar and the one in use is marked. Besides the main forecast, a second weather
   model (Open-Meteo ECMWF) is always shown for comparison, plus Solcast / Forecast.Solar
   if you have them.
-* **Orientation from production**: every evening the integration compares the shape of
-  the production on the clear days of the last two weeks with the one calculated for many
+* **Orientation from production**: every evening, 15 minutes after sunset (today's production
+  included), the integration compares the shape of the production on the clear days of the
+  last year (the weather of each past hour from the Open-Meteo archive; 92 days if the archive
+  does not answer) with the one calculated for many
   orientations. When the panels clearly face another way than in the forecast, it says so
   (notification + a box on the page) and "Apply to the forecast" updates the planes. Also
   in ⚙ Settings → ☀ Forecast → "Calculate now". Partly cloudy days count too, through their

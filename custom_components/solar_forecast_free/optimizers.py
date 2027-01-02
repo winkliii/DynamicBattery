@@ -1,7 +1,7 @@
 """Panels grouped by orientation from the data of their optimizers.
 
 With one optimizer per panel (e.g. Huawei SUN2000-450W-P2), Home Assistant
-keeps every panel's power. On the sunny hours of the last two weeks the panels
+keeps every panel's power. On the sunny hours of the last year the panels
 that face the same way produce the same *shape* through the day; those are
 grouped, counted, and each group's orientation and tilt is found with the
 same fit as for the whole system (partly clear days and shade included).
@@ -35,7 +35,7 @@ POWER_END = ("_output_power", "_dc_power", "_power")
 ENERGY_END = ("_total_energy", "_lifetime_energy", "_yield_total", "_energy")
 MIN_SAME_MODEL = 4  # as many devices of one model with a power sensor = panel-level
 PANEL_MAX_W = 1000
-DAYS = 14
+DAYS = 365  # a year of history: clear days in every season
 GROUP_DIST = 0.06  # shape difference below which two panels face alike (5 % noise ≈ 0.045)
 SAME_AZ = 10  # groups fitted this close are one roof
 SAME_TILT = 5
@@ -127,8 +127,8 @@ async def async_hourly(
         statistics_during_period,
     )
 
-    end = dt_util.start_of_local_day()
-    start = end - timedelta(days=days)
+    end = dt_util.now()  # today's production counts too
+    start = dt_util.start_of_local_day() - timedelta(days=days)
     stats = await get_instance(hass).async_add_executor_job(
         statistics_during_period,
         hass,

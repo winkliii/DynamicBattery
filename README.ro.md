@@ -36,8 +36,9 @@ Home Assistant.
 * **Sursele de prognoză una sub alta**: valoarea de azi a fiecărei prognoze, cea folosită
   evidențiată. Pe lângă prognoza principală apare mereu un al doilea model meteo (Open-Meteo
   ECMWF), pentru comparație, plus Solcast / Forecast.Solar dacă le ai.
-* **Orientarea din producție**: în fiecare seară integrarea compară forma producției din
-  zilele senine din ultimele două săptămâni cu cea calculată pentru multe orientări. Când
+* **Orientarea din producție**: în fiecare seară, la 15 minute după apus (cu producția de azi),
+  integrarea compară forma producției din zilele senine din ultimul an (vremea fiecărei ore din
+  arhiva Open-Meteo; 92 de zile dacă arhiva nu răspunde) cu cea calculată pentru multe orientări. Când
   panourile par clar orientate altfel decât în prognoză, te anunță (notificare + o căsuță în
   pagină), iar „Aplică în prognoză” actualizează câmpurile. Și din ⚙ Setări → ☀ Prognoză →
   „Calculează acum”. Contează și zilele parțial înnorate, prin orele lor senine, iar orele mereu

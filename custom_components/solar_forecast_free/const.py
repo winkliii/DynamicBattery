@@ -51,6 +51,10 @@ DEFAULT_ENSEMBLE_MODELS: Final = ["icon_seamless", "ecmwf_ifs025"]
 # API
 FORECAST_URL: Final = "https://api.open-meteo.com/v1/forecast"
 ENSEMBLE_URL: Final = "https://ensemble-api.open-meteo.com/v1/ensemble"
+# Past weather for any range of dates (the forecasts as they were issued), for the orientation
+HISTORICAL_URL: Final = "https://historical-forecast-api.open-meteo.com/v1/forecast"
+ORIENT_DAYS: Final = 365  # history used to find the orientation (clear days all year)
+ORIENT_FALLBACK_DAYS: Final = 92  # when the archive does not answer: the forecast API's past days
 API_VARIABLES: Final = (
     "shortwave_radiation",
     "diffuse_radiation",

@@ -892,3 +892,48 @@ async def test_voltage_mode_from_the_page(
     assert (await client.receive_json())["success"]
     await hass.async_block_till_done()
     assert entry.runtime_data.optimizer.voltage.mode() == "auto"
+
+
+async def test_orientation_uses_a_year_and_the_weather_archive(
+    hass: HomeAssistant, mock_api, calls, monkeypatch
+) -> None:
+    """One statistics query per sensor for the whole year; archive weather, 92 days if it fails."""
+    from datetime import date
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.solar_forecast_free.api import OpenMeteoError
+    from custom_components.solar_forecast_free.const import ORIENT_DAYS
+
+    entry = await _setup(hass)
+    coord = entry.runtime_data
+    monkeypatch.setattr(coord, "orient_sensors", lambda: ["sensor.pv_energy"])
+    ranges, asked = [], {}
+
+    async def actual_range(sensor, start, end):
+        ranges.append((sensor, start, end))
+        return {}
+
+    async def past_range(a, b):
+        asked["range"] = (a, b)
+        return {"hourly": {"time": []}}
+
+    async def past_hourly(days):
+        asked["fallback"] = days
+        return {"hourly": {"time": []}}
+
+    monkeypatch.setattr(coord, "_actual_range", actual_range)
+    monkeypatch.setattr(coord.client, "past_range", past_range)
+    monkeypatch.setattr(coord.client, "past_hourly", past_hourly)
+    await coord.async_orientation()
+    a, b = (date.fromisoformat(x) for x in asked["range"])
+    assert (b - a).days == ORIENT_DAYS and "fallback" not in asked
+    assert [r[0] for r in ranges] == ["sensor.pv_energy"]  # one query for the whole year
+    assert ranges[0][2] > dt_util.start_of_local_day()  # today's production included
+
+    async def archive_down(a, b):
+        raise OpenMeteoError("archive down")
+
+    monkeypatch.setattr(coord.client, "past_range", archive_down)
+    await coord.async_orientation()
+    assert asked["fallback"] == 92

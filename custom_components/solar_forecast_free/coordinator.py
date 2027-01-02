@@ -47,6 +47,8 @@ from .const import (
     ENSEMBLE_INTERVAL,
     MIN_API_INTERVAL,
     MIN_UPDATE_MINUTES,
+    ORIENT_DAYS,
+    ORIENT_FALLBACK_DAYS,
     STORAGE_VERSION,
     SUBENTRY_TYPE_PLANE,
 )
@@ -426,7 +428,21 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
     def _maybe_orient(self, now: datetime) -> None:
         """Once a day, in the evening, look again at the orientation (in the background)."""
         local = dt_util.as_local(now)
-        if local.hour < 18 or not self.planes or not self.orient_sensors():
+        if not self.planes or not self.orient_sensors():
+            return
+        # after sunset + 15 min, when the day's production is complete
+        from homeassistant.helpers.sun import get_astral_event_date  # noqa: PLC0415
+
+        try:
+            sunset = get_astral_event_date(self.hass, "sunset", local.date())
+        except Exception:  # noqa: BLE001
+            sunset = None
+        due = (
+            now >= sunset + timedelta(minutes=15)
+            if sunset is not None
+            else local.hour >= 19  # polar day / night: a fixed evening hour
+        )
+        if not due:
             return
         if self._cache.get("orient_checked") == local.date().isoformat():
             return
@@ -436,7 +452,7 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         )
 
     async def async_orientation(self, auto: bool = False) -> dict[str, Any]:
-        """Guess the orientation from the last two weeks; keep and return the result."""
+        """Guess the orientation from the last year (today included); keep and return the result."""
         from . import orient, strings  # noqa: PLC0415
 
         now = dt_util.utcnow()
@@ -445,25 +461,30 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             return {"error": "no_sensor"}
         if auto:
             await strings.async_enable_string_entities(self.hass)
-        try:
-            data = await self.client.past_hourly(14)
-        except OpenMeteoError as err:
-            return {"error": str(err)}
-        weather = orient.weather_hours(data, self.latitude, self.longitude)
         today = dt_util.as_local(now).date()
+        first = today - timedelta(days=ORIENT_DAYS)
+        try:  # a whole year of past weather, from the archive
+            data = await self.client.past_range(first.isoformat(), today.isoformat())
+        except OpenMeteoError as err:
+            _LOGGER.debug(
+                "Weather archive failed (%s), using the last %s days", err, ORIENT_FALLBACK_DAYS
+            )
+            try:
+                data = await self.client.past_hourly(ORIENT_FALLBACK_DAYS)
+            except OpenMeteoError as err2:
+                return {"error": str(err2)}
+        weather = orient.weather_hours(data, self.latitude, self.longitude)
+        start = dt_util.start_of_local_day(first)
         actual: dict[str, dict[str, float]] = {}
-        for back in range(1, 15):
-            day = today - timedelta(days=back)
-            hours: dict[str, float] = {}
-            for sensor in sensors:
-                try:
-                    part = await self._actual_hours(day, sensor)
-                except Exception:  # noqa: BLE001 - recorder problems: skip the day
-                    part = {}
+        for sensor in sensors:  # one statistics query per sensor for the whole year (today too)
+            try:
+                per_day = await self._actual_range(sensor, start, now)
+            except Exception:  # noqa: BLE001 - recorder problems: without this sensor
+                continue
+            for day, part in per_day.items():
+                hours = actual.setdefault(day, {})
                 for k, v in part.items():
                     hours[k] = hours.get(k, 0.0) + v
-            if hours:
-                actual[day.isoformat()] = hours
         planes = [
             {
                 "subentry_id": sub.subentry_id,
@@ -490,19 +511,22 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
         string_res = []
         for s in found:
             series: dict[str, dict[str, float]] = {}
-            for back in range(1, 15):
-                day = today - timedelta(days=back)
-                try:
-                    if s.get("power"):  # kW, from the string's own power sensor
-                        hrs = await self._actual_hours(day, s["power"])
-                    else:
-                        v = await self._actual_hours(day, s["voltage"])
-                        a = await self._actual_hours(day, s["current"])
-                        hrs = {k: v[k] * a[k] / 1000 for k in v if k in a}
-                except Exception:  # noqa: BLE001
-                    continue
+            try:
+                if s.get("power"):  # kW, from the string's own power sensor
+                    per_day = await self._actual_range(s["power"], start, now)
+                else:
+                    vd = await self._actual_range(s["voltage"], start, now)
+                    ad = await self._actual_range(s["current"], start, now)
+                    per_day = {
+                        d: {k: vd[d][k] * ad[d][k] / 1000 for k in vd[d] if k in ad[d]}
+                        for d in vd
+                        if d in ad
+                    }
+            except Exception:  # noqa: BLE001
+                per_day = {}
+            for day_iso, hrs in per_day.items():
                 if hrs:
-                    series[day.isoformat()] = hrs
+                    series[day_iso] = hrs
             one = [{"azimuth": 180, "tilt": 30, "kwp": 1.0, "name": s["name"]}]
             r = await self.hass.async_add_executor_job(
                 orient.fit, one, self.params, self.latitude, self.longitude, weather, series, None
@@ -595,6 +619,47 @@ class SolarForecastCoordinator(DataUpdateCoordinator[Forecast]):
             title=title,
             notification_id=f"{DOMAIN}_orient_{self.config_entry.entry_id}",
         )
+
+    async def _actual_range(
+        self, sensor: str, start: datetime, end: datetime
+    ) -> dict[str, dict[str, float]]:
+        """Production per hour over a whole period, in one statistics query: day → hour → value."""
+        from homeassistant.components.recorder import get_instance  # noqa: PLC0415
+        from homeassistant.components.recorder.statistics import (  # noqa: PLC0415
+            statistics_during_period,
+        )
+
+        state = self.hass.states.get(sensor)
+        dc = state.attributes.get("device_class") if state else None
+        unit = str(state.attributes.get("unit_of_measurement") or "") if state else ""
+        is_power = dc == "power" or unit in ("W", "kW", "MW")
+        is_mean = is_power or dc in ("voltage", "current") or unit in ("V", "A")
+        types: set[Any] = {"mean"} if is_mean else {"change"}
+        units = {"power": "kW"} if is_power else ({} if is_mean else {"energy": "kWh"})
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            dt_util.as_utc(start),
+            dt_util.as_utc(end),
+            {sensor},
+            "hour",
+            units,
+            types,
+        )
+        out: dict[str, dict[str, float]] = {}
+        for row in stats.get(sensor, []):
+            value = row.get("mean" if is_mean else "change")
+            if value is None:
+                continue
+            begin = row["start"]
+            when = (
+                dt_util.utc_from_timestamp(begin)
+                if isinstance(begin, (int, float))
+                else dt_util.as_utc(begin)
+            )
+            day = dt_util.as_local(when).date().isoformat()
+            out.setdefault(day, {})[when.isoformat()] = max(0.0, float(value))
+        return out
 
     async def _actual_hours(self, day: Any, sensor: str | None = None) -> dict[str, float]:
         """Real production per hour (kWh) from long-term statistics."""
